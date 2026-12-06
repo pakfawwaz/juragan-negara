@@ -100,7 +100,9 @@ const SEED=[
 ];
 function seedPortfolio(){ for(const o of SEED) mkCo(o); S.sel.co=S.C[0]?.id||null; }
 // Saves from early 1959 made before a company joined the starting list get it too.
-function seedMissing(){ if(keyH(S.h)>=19590301) return; for(const o of SEED) if(!byHid(o.hid)){ const c=mkCo(o); logm(`${coName(c)} is added to the starting portfolio.`,'news'); } }
+function seedMissing(){ if(keyH(S.h)>=19590301) return; let n=0; for(const o of SEED) if(!byHid(o.hid)){ const c=mkCo(o); n++; logm(`${coName(c)} is added to the starting portfolio.`,'news'); }
+  // Companies added after a save was made were missing from its yardstick; rebase it while the game is still at its start.
+  if(S.bench&&(n||!S.benchV)) S.bench=newBench(Math.max(1,nwP()+upliftP())); S.benchV=1; }
 
 /* ---------- Historical changes to the portfolio */
 function hlog(msg){ logm(msg,'news'); toast('Sejarah BUMN',msg.length>140?msg.slice(0,137)+'…':msg); }
@@ -203,6 +205,25 @@ const HIST=[
   [20181010,()=>{ hitLoss('jiwasraya',1.3,'Jiwasraya cannot pay its maturing savings-plan policies: years of investments in illiquid "fried" stocks come to light.'); }],
 ];
 
+/* ---------- Fixed-asset revaluations. Book values lag far behind prices after each inflation shock;
+   the government lets (later tells) state companies restate them to depreciated replacement cost. */
+const REVAL_F=0.6; // condition of a working plant against a new one, as at nationalisation
+const replCost=(u,h)=>BIZ[u.t].lv[u.lv].setup*cpi(h)*landAdj(u.reg);
+function revalueAll(msg){
+  let tot=0, n=0;
+  for(const c of S.C){ let s=0; for(const u of c.units){ const t=replCost(u,S.h)*REVAL_F; if(t>u.book){ s+=t-u.book; u.book=t; } }
+    if(s>0){ c.revRes=(c.revRes||0)+s; n++; if(c.own.P>0) tot+=ownPct(c,'P')*s; } }
+  hlog(`${msg} ${n} state companies restate their plant at replacement cost; the state's share of the surplus is ${rp(tot)}.`);
+}
+HIST.push(
+  [19680102,()=>revalueAll('After the hyperinflation and the new rupiah, the minister of finance orders state enterprises to restate their balance sheets.')],
+  [19790301,()=>revalueAll('After the Kenop 15 devaluation, companies may revalue fixed assets (KMK 1979).')],
+  [19870101,()=>revalueAll('After the September 1986 devaluation, a new round of fixed-asset revaluation is allowed.')],
+  [19990401,()=>revalueAll('After the 1998 crisis, the minister of finance allows fixed-asset revaluation to rebuild balance sheets.')],
+  [20081001,()=>revalueAll('PMK 79/2008 allows fixed-asset revaluation for tax purposes.')],
+  [20151021,()=>revalueAll('PMK 191/2015: a discounted tax on revaluation, and state companies are told to restate their assets. PLN alone books some Rp 650 T.')],
+);
+
 HIST.sort((a,b)=>a[0]-b[0]);
 
 /* ---------- PMN: state capital needs the minister of finance and the DPR */
@@ -285,9 +306,15 @@ function pmnPipeline(){
   return `<div class="rows">${open.map(p=>`<div class="row"><span class="k">${esc(p.name)} · ${rp(p.ok||p.amt)}</span><span class="v">${PMN_STAGE[p.stage]} · ${fdate(p.due)}</span></div>`).join('')}</div>`;
 }
 // Value to the state: holdings and the treasury account, plus taxes paid and companies handed to other institutions, less PMN received.
-const scoreP=()=>nwP()+S.stat.tax+S.stat.out-S.stat.pmn;
-// The yardstick: the 1959 portfolio kept at its real value and earning 3% a year on top, roughly the economy's growth.
-const benchS=()=>bench().inf*Math.pow(1.03,Math.max(0,(S.h-S.start)/8766));
+// The score counts working plant at depreciated replacement cost, as an appraiser would, so value
+// does not melt away on paper in an inflation. Company books stay at historical cost until a revaluation.
+function upliftOf(c,depth=0){ let v=0; const h=S.h; for(const u of c.units){ const f=replCost(u,h)*REVAL_F; if(f>u.book) v+=f-u.book; }
+  if(depth<8) for(const s of S.C) if(s!==c&&s.own[c.id]>0&&!s.tbk) v+=ownPct(s,c.id)*upliftOf(s,depth+1); return v; }
+function upliftP(){ let v=0; for(const c of S.C) if(c.own.P>0&&!c.tbk) v+=ownPct(c,'P')*upliftOf(c); return v; }
+const scoreP=()=>nwP()+upliftP()+S.stat.tax+S.stat.out-S.stat.pmn;
+// The yardstick: the 1959 portfolio kept at its real value and earning 3,5% a year on top, roughly the economy's growth per head.
+// Calibrated so that a player who changes nothing ends close to 1x (full 1959-2024 run).
+const benchS=()=>bench().inf*Math.pow(1.035,Math.max(0,(S.h-S.start)/8766));
 
 /* ---------- Dana pensiun: the employer's pension fund and its "grey" companies
    The fund belongs to the employees' benefits, not to the state: its assets and

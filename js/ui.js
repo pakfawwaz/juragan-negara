@@ -66,7 +66,7 @@ function vHome(){
     <div style="display:flex;flex-direction:column;gap:10px">
       <div class="eyebrow">Value to the state · ${esc(myTitle())}</div>
       ${L(()=>rp(scoreP(),true),'div','big')}
-      <div class="note">${L(()=>{const v=scoreP()-benchS();return [sgn(v,x=>rp(x))+' against the yardstick (1959 portfolio at real value + 3% a year)',cls(v)];})} · state equity and Kas Negara, plus taxes paid and enterprises handed over, less PMN received</div>
+      <div class="note">${L(()=>{const v=scoreP()-benchS();return [sgn(v,x=>rp(x))+' against the yardstick (1959 portfolio at real value + 3,5% a year)',cls(v)];})} · state equity (plant at replacement cost) and Kas Negara, plus taxes paid and enterprises handed over, less PMN received</div>
       <div class="note">${L(()=>{ const c=cpi(S.h)/cpi(S.start); return `In ${yearOf(S.start)} rupiah: ${rp(scoreP()/c)} (prices up ${pc(c-1,0)} since you started)`; })}</div>
     </div>
     <div class="panel"><div class="panel-b"><canvas class="chart" data-chart="nw" aria-label="Net worth over time"></canvas></div></div>
@@ -96,7 +96,7 @@ function vHome(){
         <div class="row"><span class="k">Workers on payroll</span>${L(()=>NF.format(S.C.reduce((n,c)=>n+c.units.reduce((m,u)=>m+u.w,0),0)),'span','v')}</div>
         <div class="row"><span class="k">Units ready to spin off</span>${L(()=>{const n=S.C.filter(c=>c.form==='PT').reduce((n,c)=>n+c.units.filter(u=>!spinReady(u)).length,0);return [String(n),n?'up':''];},'span','v')}</div>
         <div class="row"><span class="k">Listed companies · market value</span>${L(()=>{const t=S.C.filter(c=>c.tbk);return t.length?t.length+' · '+rp(t.reduce((s,c)=>s+mcap(c),0)):'none yet';},'span','v')}</div>
-        <div class="row"><span class="k">Yardstick: 1959 portfolio, real +3%/yr</span>${L(()=>rp(benchS()),'span','v')}</div>
+        <div class="row"><span class="k">Yardstick: 1959 portfolio, real +3,5%/yr</span>${L(()=>rp(benchS()),'span','v')}</div>
         <div class="row"><span class="k">Fraud incidents this year</span>${L(()=>[String(S.bench.fraudY),S.bench.fraudY?'down':''],'span','v')}</div>
       </div></div></section>
     <section class="panel"><div class="panel-h"><h3>The economy today</h3><span class="eyebrow">${L(()=>fdate(S.h))}</span></div>
