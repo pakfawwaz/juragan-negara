@@ -15,6 +15,9 @@ function shareVal(c){ return c.tbk?c.tbk.px:Math.max(100*cpi(S.h)/cpi(H2005),equ
 function exchangeInit(){
   if(!S.xch) S.xch={seen:{},subs:[]};
   { const k=keyH(S.h); for(const s of Object.keys(STK)){ const st=STK[s]; if(st.ipo&&!st.co&&st.ipo<=k) S.xch.seen[s]=1; } }
+  if(S.xch.split==null) S.xch.split=keyH(S.h)>=K_BEJ?1:0;
+  // Benchmarks of saves made before 1977 were set against a flat index of 100.
+  if(!S.xch.ixv){ S.xch.ixv=1; if(keyH(S.h)<K_BEJ){ const f=100/quote('IXC',S.h); for(const B of [S.bench,...S.C.map(c=>c.bench)]) if(B&&B.bIhsgU) B.bIhsgU*=f; } }
   S.sel.mtab=S.sel.mtab||'q'; S.sel.mf=S.sel.mf||{f:'all',sec:'',sort:'s',dir:1}; S.sel.ot=S.sel.ot||'mkt';
   syncTbk();
 }
@@ -45,7 +48,7 @@ function earnA(c,depth=0){
 }
 function revGrowth(c){ const h=c.hist; if(h.length<24) return 0.1; const a=h.slice(-12).reduce((s,x)=>s+x.rev,0), b=h.slice(-24,-12).reduce((s,x)=>s+x.rev,0); return b>0?clamp(a/b-1,-0.3,0.6):0.1; }
 // Market mood: the index against its own one-year average
-function mood(i){ const a=Math.max(0,i-250); let s=0; for(let j=a;j<=i;j++) s+=MK.IHSG[j]; return clamp(MK.IHSG[i]/(s/(i-a+1)),0.7,1.4); }
+function mood(i){ const a=Math.max(0,i-250); let s=0; for(let j=a;j<=i;j++) s+=MK.IXC[j]; return clamp(MK.IXC[i]/(s/(i-a+1)),0.7,1.4); }
 function peFair(c,i){ return clamp(9*mood(i)*(0.8+0.4*gov(c)/100)*(1+0.8*revGrowth(c))*(1+0.03*(c.level||0)),4,30); }
 // Earnings at the going multiple plus net cash on hand; never much below book value.
 function fairCap(c,i){ const cashNet=Math.max(0,liquid(c)-debt(c)-(c.taxDue||0)); return Math.max(earnA(c)*peFair(c,i)+cashNet, 0.7*Math.max(0,equity(c))*Math.sqrt(mood(i)), c.shares*50); }
@@ -213,13 +216,13 @@ function subscribe(aid,sym,lots){
   const amt=lots*lotSize(S.h)*st.ipx;
   if(a.cash<amt) return `The order must be paid in full: ${rp(amt)} needed, ${acctName(aid)} has ${rp(a.cash)}.`;
   a.cash-=amt; const x=S.xch.subs.find(s=>s.a===aid&&s.s===sym); if(x){ x.lots+=lots; x.amt+=amt; } else S.xch.subs.push({a:aid,s:sym,lots,amt});
-  logm(`${acctName(aid)} subscribed for ${lots} lot of ${sym} (${st.n}) in its initial public offering at Rp ${NF.format(st.ipx)}: ${rp(amt)} is blocked until the allotment on ${fkey(st.ipo)}.`);
+  logm(`${acctName(aid)} subscribed for ${lots} lot of ${sym} (${st.n}) in its initial public offering at Rp ${pxF(st.ipx)}: ${rp(amt)} is blocked until the allotment on ${fkey(st.ipo)}.`);
   S.dirty=true; return null;
 }
 function cancelSub(aid,sym){ const i=S.xch.subs.findIndex(s=>s.a===aid&&s.s===sym); if(i<0) return; const x=S.xch.subs[i], a=acct(x.a)||S.P; a.cash+=x.amt; S.xch.subs.splice(i,1); logm(`${acctName(a.id)} cancelled its order for ${sym}; ${rp(x.amt)} is released.`); S.dirty=true; }
 function listHistorical(st){
   const fc=MK[st.s][ipoIdx(st)], hot=st.ipx?fc/st.ipx:1, allot=hot>1.02?clamp(1/(1+(hot-1)*20),0.05,1):1, ls=lotSize(S.h);
-  logm(`${st.s} (${st.n}) starts trading on the ${exName(S.h)} today${st.ipx?`, offered at Rp ${NF.format(st.ipx)} a share`:''}.`,'news');
+  logm(`${st.s} (${st.n}) starts trading on the ${exName(S.h)} today${st.ipx?`, offered at Rp ${pxF(st.ipx)} a share`:''}.`,'news');
   for(const x of S.xch.subs.filter(s=>s.s===st.s)){
     const a=acct(x.a)||S.P, got=Math.min(x.lots,Math.max(1,Math.round(x.lots*allot))), sh=got*ls, cost=sh*st.ipx;
     a.cash+=x.amt-cost; const hd=a.hold[st.s]||(a.hold[st.s]={sh:0,cost:0}); hd.sh+=sh; hd.cost+=cost;
@@ -228,9 +231,18 @@ function listHistorical(st){
   }
   S.xch.subs=S.xch.subs.filter(s=>s.s!==st.s); S.dirty=true;
 }
+// 10 Aug 1977: Bapepam reopens the exchange and old-board shares are re-registered, 1000 new shares for each old one.
+function oldBoardSplit(){
+  S.xch.split=1; let n=0;
+  for(const a of [S.P,...S.C]) for(const s in a.hold) if(STK[s]?.old){ a.hold[s].sh*=OLD_F; n++; }
+  const drop=S.orders.filter(o=>STK[o.s]?.old); S.orders=S.orders.filter(o=>!STK[o.s]?.old);
+  logm(`Bapepam reopens the Jakarta exchange as the BEJ. Shares on the old board are re-registered at ${NF.format(OLD_F)} new shares for each old one${n?`; ${n} holding${n>1?'s were':' was'} converted`:''}${drop.length?`, and ${drop.length} open order${drop.length>1?'s were':' was'} cancelled`:''}.`,'news');
+  S.dirty=true;
+}
 function exchangeDay(k){
   const i=tdLE(k), trading=TD[i]===k;
   for(const s of SYMS){ const st=STK[s]; if(st.co||!st.ipo||S.xch.seen[s]||k<st.ipo) continue; S.xch.seen[s]=1; listHistorical(st); }
+  if(!S.xch.split&&k>=K_BEJ) oldBoardSplit();
   if(!trading) return;
   for(const c of [...S.C]){ if(c.ipo&&S.h>=c.ipo.listH) ipoList(c,i); else if(c.tbk&&i>c.tbk.i0) tbkDay(c,i); }
 }
@@ -239,8 +251,8 @@ function exchangeDay(k){
    STOCK MARKET SCREEN
    ============================================================ */
 const isHeld=s=>STK[s]?.co?true:[S.P,...S.C].some(a=>a.hold[s]);
-function hiLo(s,n){ const last=lastFullIdx(S.h), a=Math.max(0,last-n,STK[s]?.ipo?ipoIdx(STK[s]):0); let hi=-Infinity,lo=Infinity; for(let i=a;i<=last;i++){ const v=MK[s][i]; if(v>hi) hi=v; if(v<lo) lo=v; } const q=quote(s,S.h); return {hi:Math.max(hi,q),lo:Math.min(lo,q)}; }
-function ytdOf(s){ const yi=Math.max(tdLE((yearOf(S.h)-1)*10000+1231),STK[s]?.ipo?ipoIdx(STK[s]):0); return quote(s,S.h)/MK[s][yi]-1; }
+function hiLo(s,n){ const last=lastFullIdx(S.h), a=Math.max(0,last-n,STK[s]?.ipo?ipoIdx(STK[s]):0); let hi=-Infinity,lo=Infinity; for(let i=a;i<=last;i++){ const v=MK[s][i]*adjF(s,i,last+1); if(v>hi) hi=v; if(v<lo) lo=v; } const q=quote(s,S.h); return {hi:Math.max(hi,q),lo:Math.min(lo,q)}; }
+function ytdOf(s){ const yi=Math.max(tdLE((yearOf(S.h)-1)*10000+1231),STK[s]?.ipo?ipoIdx(STK[s]):0); const now=tdLE(keyH(S.h)); return quote(s,S.h)/(MK[s][yi]*adjF(s,yi,now))-1; }
 function breadth(){ let up=0,dn=0,best=null,worst=null; for(const s of SYMS){ if(!listed(s,S.h)) continue; const ch=quote(s,S.h)/prevClose(s,S.h)-1; if(ch>0.0005) up++; else if(ch<-0.0005) dn++; if(!best||ch>best[1]) best=[s,ch]; if(!worst||ch<worst[1]) worst=[s,ch]; } return {up,dn,best,worst}; }
 
 function vMarket(){
@@ -262,7 +274,7 @@ function vMarket(){
 }
 function vQuotes(){
   const sym=S.sel.sym, st=STK[sym]||{n:'Jakarta Composite Index',sec:'Index'}, F=S.sel.mf, co=st.co?acct(st.co):null, on=listed(sym,S.h);
-  const secs=[...new Set(SYMS.map(s=>STK[s].sec))].sort();
+  const secs=[...new Set(SYMS.filter(s=>!notYet(STK[s],keyH(S.h))).map(s=>STK[s].sec))].sort();
   return `<div class="split split2">
   <section class="panel"><div class="panel-h"><h3>Quotes</h3>
       <div class="acct-tabs">${[['all','All'],['idx30','IDX30'],['held','Held'],['mine','Yours']].map(([k,l])=>`<button data-act="mfilter" data-v="${k}" aria-pressed="${F.f===k}">${l}</button>`).join('')}</div></div>
@@ -273,13 +285,13 @@ function vQuotes(){
   <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
   <section class="panel"><div class="panel-h"><div><h3>${sym} · ${esc(co?coName(co):st.n)}</h3><div class="note">${esc(st.sec)}${IDX30.has(sym)?' · IDX30':''}${co?' · your company':''}${st.y?` · dividend yield about ${pc(st.y,1)}, paid mid-June`:''}${st.ipo?` · listed ${fkey(st.ipo)}`:''}</div></div>
       <div class="acct-tabs">${['1M','6M','1Y','5Y','ALL'].map(r=>`<button data-act="range" data-v="${r}" aria-pressed="${S.sel.range===r}">${r}</button>`).join('')}</div></div>
-    <div class="panel-b">${on?`<div class="big" style="font-size:2rem">${L(()=>sym==='IHSG'?quote(sym,S.h).toLocaleString('id-ID',{minimumFractionDigits:2}):NF.format(quote(sym,S.h)))} ${L(()=>{const q=quote(sym,S.h),p=prevClose(sym,S.h);return [sgn(q/p-1,x=>pc(x)),cls(q-p)];},'span','chg')}</div>
+    <div class="panel-b">${on?`<div class="big" style="font-size:2rem">${L(()=>sym==='IHSG'?quote(sym,S.h).toLocaleString('id-ID',{minimumFractionDigits:2}):pxF(quote(sym,S.h)))} ${L(()=>{const q=quote(sym,S.h),p=prevClose(sym,S.h);return [sgn(q/p-1,x=>pc(x)),cls(q-p)];},'span','chg')}</div>
     <canvas class="chart" data-chart="sym" aria-label="Price chart"></canvas>
-    ${LH(()=>symStats(sym),'div','tiles sm')}`:`<p class="note">Not listed yet. ${esc(st.n)} goes public on ${fkey(st.ipo)}${st.ipx?` at about Rp ${NF.format(st.ipx)} a share; its offering opens three weeks before on the IPO desk`:''}.</p>`}</div></section>
+    ${LH(()=>symStats(sym),'div','tiles sm')}`:st.sus&&suspended(st,keyH(S.h))?`<p class="note">Trading in ${sym} is suspended: the company is under government control until ${fkey(st.sus[1])}. Shares already held keep their last price.</p>`:`<p class="note">Not listed yet. ${esc(st.n)} goes public on ${fkey(st.ipo)}${st.ipx?` at about Rp ${pxF(st.ipx)} a share; its offering opens three weeks before on the IPO desk`:''}.</p>`}</div></section>
   ${sym==='IHSG'||!on?'':`<section class="panel"><div class="panel-h"><h3>Trade ${sym}</h3>${acctPicker('tradeacct')}</div><div class="panel-b">
     <div class="fields"><label class="f">Lots<input type="number" id="lots" min="1" step="1" value="1"></label>
       <label class="f">Order<select id="otype" data-chg="otype"><option value="mkt" ${S.sel.ot==='mkt'?'selected':''}>At market</option><option value="lim" ${S.sel.ot==='lim'?'selected':''}>Limit, good for 30 days</option></select></label>
-      ${S.sel.ot==='lim'?`<label class="f">Limit price<input type="number" id="olim" min="1" step="${tick(quote(sym,S.h))}" value="${quote(sym,S.h)}"></label>`:''}</div>
+      ${S.sel.ot==='lim'?`<label class="f">Limit price<input type="number" id="olim" min="1" data-money step="any" value="${quote(sym,S.h)}"></label>`:''}</div>
     <p class="note">${L(()=>{ const a=acct(S.sel.acct); const n=+document.getElementById('lots')?.value||0, lim=+document.getElementById('olim')?.value||0; const px=S.sel.ot==='lim'&&lim?lim:quote(sym,S.h), v=n*lotSize(S.h)*px; const sh=co?(co.own[a?.id]||0):(a?.hold[sym]?.sh||0); return `≈ ${rp(v*1.0015)} incl. fee · ${acctName(S.sel.acct)} account ${rp(a?.cash||0)}`+(sh?` · holds ${NF.format(sh)} shares`:'')+(S.sel.ot==='lim'?' · a buy fills at the limit or lower, a sell at the limit or higher':''); })}</p>
     ${co?`<p class="note">${esc(sym)} is your own company. Orders trade against the ${L(()=>pc(pubPct(co),1))} public float and move the price; large orders move it more. ${L(()=>S.h<co.tbk.lock?'Founders\' shares are locked up until '+fdate(co.tbk.lock)+'.':'The lock-up has ended.')}</p>`:''}
     <div class="btns"><button class="btn pri" data-act="buy">Buy</button><button class="btn" data-act="sell">Sell</button></div>
@@ -289,11 +301,11 @@ function vQuotes(){
 }
 function symStats(sym){
   const t=(k,v,c='')=>`<div class="tile"><span class="eyebrow">${k}</span><b class="${c}">${v}</b></div>`, st=STK[sym], x=hiLo(sym,250), y=ytdOf(sym);
-  let out=t('This year',sgn(y,v=>pc(v,1)),cls(y))+t('52-week range',`${NF.format(Math.round(x.lo))} – ${NF.format(Math.round(x.hi))}`);
+  let out=t('This year',sgn(y,v=>pc(v,1)),cls(y))+t('52-week range',`${pxF(x.lo)} – ${pxF(x.hi)}`);
   const c=st&&st.co?acct(st.co):null;
   if(c){ const m=mcap(c), e=earnA(c), eq=equity(c), r=quote(sym,S.h)/c.tbk.ipoPx-1;
     out+=t('Market value',rp(m))+t('P/E · P/BV',(e>0?dec(m/e)+'×':'loss')+' · '+(eq>0?dec(m/eq)+'×':'—'))+t('Public float',pc(pubPct(c),1))+t('Since IPO at '+NF.format(c.tbk.ipoPx),sgn(r,v=>pc(v,1)),cls(r)); }
-  else if(st){ out+=t('Dividend yield',st.y?pc(st.y,1):'none')+t('Beta to IHSG',dec(st.b))+(st.ipx&&st.ipo>TD[0]?t('Since IPO at '+NF.format(st.ipx),sgn(quote(sym,S.h)/st.ipx-1,v=>pc(v,1)),cls(quote(sym,S.h)-st.ipx)):''); }
+  else if(st){ out+=t('Dividend yield',st.y?pc(st.y,1):'none')+t('Beta to IHSG',dec(st.b))+(st.ipx&&st.ipo>TD[0]?t('Since IPO at '+pxF(st.ipx),sgn(quote(sym,S.h)/st.ipx-1,v=>pc(v,1)),cls(quote(sym,S.h)-st.ipx)):''); }
   return out;
 }
 function tickerTable(){
@@ -301,20 +313,21 @@ function tickerTable(){
   for(const s of SYMS){ const st=STK[s];
     if(F.sec&&st.sec!==F.sec) continue;
     if(F.f==='idx30'&&!IDX30.has(s)) continue; if(F.f==='held'&&!isHeld(s)) continue; if(F.f==='mine'&&!st.co) continue;
+    if(notYet(st,keyH(h))&&!offerOpen(st,h)) continue;
     if(!listed(s,h)){ rows.push({s,st,off:true,q:-1,d:-9,y:-9}); continue; }
     const q=quote(s,h); rows.push({s,st,q,d:q/prevClose(s,h)-1,y:ytdOf(s)}); }
   const k=F.sort, dir=F.dir; rows.sort((a,b)=>a.off!==b.off?(a.off?1:-1):k==='s'?dir*a.s.localeCompare(b.s):dir*(b[k]-a[k]));
   const th=(key,l,n)=>`<th class="${n?'n ':''}sort" data-act="msort" data-v="${key}" aria-sort="${F.sort===key?(F.dir>0?'descending':'ascending'):'none'}">${l}${F.sort===key?(F.dir>0?(key==='s'?' ▲':' ▼'):(key==='s'?' ▼':' ▲')):''}</th>`;
   const iq=quote('IHSG',h), ip=prevClose('IHSG',h), iy=ytdOf('IHSG');
-  const body=(!F.sec&&F.f==='all'?`<tr class="click ${S.sel.sym==='IHSG'?'sel':''}" data-act="sym" data-v="IHSG"><td><b>IHSG</b><div class="muted sub">Composite index</div></td><td class="n">${iq.toLocaleString('id-ID',{minimumFractionDigits:2})}</td><td class="n ${cls(iq-ip)}">${sgn(iq/ip-1,x=>pc(x))}</td><td class="n ${cls(iy)}">${sgn(iy,x=>pc(x,1))}</td></tr>`:'')
+  const body=(!F.sec&&F.f==='all'?`<tr class="click ${S.sel.sym==='IHSG'?'sel':''}" data-act="sym" data-v="IHSG"><td><b>IHSG</b><div class="muted sub">${keyH(h)<K_BEJ?'Old board index, 1959 = 100':'Composite index'}</div></td><td class="n">${iq.toLocaleString('id-ID',{minimumFractionDigits:2})}</td><td class="n ${cls(iq-ip)}">${sgn(iq/ip-1,x=>pc(x))}</td><td class="n ${cls(iy)}">${sgn(iy,x=>pc(x,1))}</td></tr>`:'')
    +rows.map(r=>{ const {s,st}=r, tag=(st.co?' <span class="chip good">yours</span>':'')+(IDX30.has(s)?' <span class="chip">IDX30</span>':''), nm=st.co?coName(acct(st.co)):st.n;
-    if(r.off) return `<tr class="click muted ${S.sel.sym===s?'sel':''}" data-act="sym" data-v="${s}"><td><b>${s}</b><div class="sub">${esc(nm)} · ${esc(st.sec)}</div></td><td colspan="3" class="n sub">${offerOpen(st,h)?'<span class="chip acc">offering open</span> ':''}IPO ${fkey(st.ipo)}</td></tr>`;
-    return `<tr class="click ${S.sel.sym===s?'sel':''}" data-act="sym" data-v="${s}"><td><b>${s}</b>${tag}<div class="muted sub">${esc(nm)} · ${esc(st.sec)}</div></td><td class="n">${NF.format(r.q)}</td><td class="n ${cls(r.d)}">${sgn(r.d,x=>pc(x))}</td><td class="n ${cls(r.y)}">${sgn(r.y,x=>pc(x,1))}</td></tr>`; }).join('');
+    if(r.off) return `<tr class="click muted ${S.sel.sym===s?'sel':''}" data-act="sym" data-v="${s}"><td><b>${s}</b><div class="sub">${esc(nm)} · ${esc(st.sec)}</div></td><td colspan="3" class="n sub">${st.sus&&suspended(st,keyH(h))?`<span class="chip bad">suspended</span> until ${fkey(st.sus[1])}`:`${offerOpen(st,h)?'<span class="chip acc">offering open</span> ':''}IPO ${fkey(st.ipo)}`}</td></tr>`;
+    return `<tr class="click ${S.sel.sym===s?'sel':''}" data-act="sym" data-v="${s}"><td><b>${s}</b>${tag}<div class="muted sub">${esc(nm)} · ${esc(st.sec)}</div></td><td class="n">${pxF(r.q)}</td><td class="n ${cls(r.d)}">${sgn(r.d,x=>pc(x))}</td><td class="n ${cls(r.y)}">${sgn(r.y,x=>pc(x,1))}</td></tr>`; }).join('');
   return `<table><thead><tr>${th('s','Code')}${th('q','Last',1)}${th('d','Day',1)}${th('y','YTD',1)}</tr></thead><tbody>${body||'<tr><td colspan="4" class="muted">Nothing matches this filter.</td></tr>'}</tbody></table>`;
 }
 function portfolio(){
   let html='';
-  if(S.orders.length) html+=`<div class="callout"><b>Open orders</b><br>${S.orders.map(o=>`${esc(acctName(o.a))}: ${o.side} ${o.lots} lot ${o.s}${o.lim?` at ${NF.format(o.lim)} or better, until ${fdate(o.exp)}`:' at the next open'} <button class="btn sm ghost" data-act="cancelorder" data-v="${o.id}">Cancel</button>`).join('<br>')}</div>`;
+  if(S.orders.length) html+=`<div class="callout"><b>Open orders</b><br>${S.orders.map(o=>`${esc(acctName(o.a))}: ${o.side} ${o.lots} lot ${o.s}${o.lim?` at ${pxF(o.lim)} or better, until ${fdate(o.exp)}`:' at the next open'} <button class="btn sm ghost" data-act="cancelorder" data-v="${o.id}">Cancel</button>`).join('<br>')}</div>`;
   if(S.xch.subs.length) html+=`<div class="callout"><b>IPO subscriptions</b><br>${S.xch.subs.map(x=>`${esc(acctName(x.a))}: ${x.lots} lot ${x.s}, ${rp(x.amt)} blocked until ${fkey(STK[x.s].ipo)} <button class="btn sm ghost" data-act="cancelsub" data-id="${x.a}" data-v="${x.s}">Cancel</button>`).join('<br>')}</div>`;
   const lines=[];
   for(const a of [S.P,...S.C]) for(const s in a.hold){ const hd=a.hold[s], v=hd.sh*quote(s,S.h); lines.push([a.id,s,hd.sh,v,v-hd.cost]); }
@@ -334,26 +347,26 @@ function vIpoDesk(){
       ${pts.length?pts.map(c=>{ if(c.ipo){ const I=c.ipo; return `<div class="unit"><div><h4>${esc(coName(c))} <span class="chip acc">${I.sym} · in registration</span></h4><div class="meta">Offer ${pc(I.f,0)} at Rp ${NF.format(I.px)} · filed ${fdate(I.fileH)} · lists about ${fdate(I.listH)}</div><div class="meta">${L(()=>{const P=I.px*c.shares*I.k, f=fairCap(c,todayIdx()), r=P/Math.max(1,f); return [r<0.9?'The market would pay more today: expect a strong first day.':r<1.1?'The price still looks about right for today\'s market.':r<1.3?'The market has cooled since filing. The book may not fill.':'At this price the offer is likely to fail in today\'s market.',r<1.1?'up':'down'];})}</div></div><div class="ctl"><button class="btn sm bad" data-act="ipocancel" data-id="${c.id}">Withdraw the IPO</button></div></div>`; }
         const R=ipoReqs(c), n=R.filter(r=>r.ok).length, miss=R.find(r=>!r.ok);
         return `<div class="unit"><div><h4>${esc(coName(c))} ${n===R.length?'<span class="chip good">ready</span>':`<span class="chip">${n} of ${R.length} requirements</span>`}</h4><div class="meta">Equity ${rp(equity(c))} · earnings last 12 months ${rp(earnA(c))}</div>${miss?`<div class="meta">Next: ${esc(miss.t.toLowerCase())} (${esc(miss.d)})</div>`:''}</div><div class="ctl"><button class="btn sm ${n===R.length?'pri':''}" data-act="ipoprep" data-id="${c.id}">${n===R.length?'Prepare the IPO':'See the requirements'}</button></div></div>`; }).join('')
-      :'<p class="note">You have no regular PT that could list. Found a PT, or convert a UD or CV into one, and grow it to Rp 5 M of net assets.</p>'}
+      :`<p class="note">You have no regular PT that could list. Found a PT, or convert a UD or CV into one, and grow it to ${rp(IPO_MIN_EQ*Math.min(1,cpi(S.h)/cpi(H2005)))} of net assets.</p>`}
       <p class="note">An IPO takes about three months from filing with ${regulator(h)} to the first trading day. You choose the ticker, how much of the company to sell and at what valuation; the market mood on listing day decides whether the book fills. After listing, your stake is worth its market price, the company pays ${rp(listFee(h))} a month in listing and disclosure costs, and founders' shares are locked up for eight months.</p>
     </div></section>
   <section class="panel"><div class="panel-h"><div><h3>Public offerings open now</h3><div class="note">Order shares before they list</div></div>${acctPicker('tradeacct')}</div>
     <div class="panel-b">
-      ${open.length?open.map(s=>{ const st=STK[s], lot=lotSize(h)*st.ipx; return `<div class="unit"><div><h4>${s} · ${esc(st.n)}</h4><div class="meta">${esc(st.sec)} · offer price Rp ${NF.format(st.ipx)} · one lot ${rp(lot)} · lists ${fkey(st.ipo)}</div><div class="meta">${esc(offerBuzz(st))}</div></div>
+      ${open.length?open.map(s=>{ const st=STK[s], lot=lotSize(h)*st.ipx; return `<div class="unit"><div><h4>${s} · ${esc(st.n)}</h4><div class="meta">${esc(st.sec)} · offer price Rp ${pxF(st.ipx)} · one lot ${rp(lot)} · lists ${fkey(st.ipo)}</div><div class="meta">${esc(offerBuzz(st))}</div></div>
         <div class="ctl"><label class="f">Lots<input type="number" id="sub-${s}" min="1" step="1" value="10" style="width:110px"></label><button class="btn sm pri" data-act="subscribe" data-v="${s}">Subscribe as ${esc(acctName(S.sel.acct))}</button></div></div>`; }).join('')
       :`<p class="note">No offering is open today. ${soon.length?`The next one, ${soon[0].s}, opens on ${fdate(hK(soon[0].ipo)-21*24)}.`:'No listing is expected within a year.'}</p>`}
       <p class="note">An offering opens three weeks before the listing. Orders are paid in full and the money is blocked. Hot offerings are oversubscribed and you receive only part of your order; the rest is released on listing day. Weak offerings are allotted in full, which is rarely good news.</p>
       ${S.xch.subs.length?`<div class="callout">${S.xch.subs.map(x=>`${esc(acctName(x.a))}: ${x.lots} lot ${x.s}, ${rp(x.amt)} blocked <button class="btn sm ghost" data-act="cancelsub" data-id="${x.a}" data-v="${x.s}">Cancel</button>`).join('<br>')}</div>`:''}
     </div></section>
   <section class="panel"><div class="panel-h"><h3>Listing calendar</h3><span class="eyebrow">next 12 months</span></div>
-    <div class="panel-b">${soon.length?`<div class="tbl-wrap"><table><thead><tr><th>Code</th><th>Listing</th><th class="n">Offer price</th></tr></thead><tbody>${soon.map(st=>`<tr class="click" data-act="showsym" data-v="${st.s}"><td><b>${st.s}</b><div class="muted sub">${esc(st.n)} · ${esc(st.sec)}</div></td><td>${fkey(st.ipo)}</td><td class="n">${st.ipx?NF.format(st.ipx):'—'}</td></tr>`).join('')}${S.C.filter(c=>c.ipo).map(c=>`<tr><td><b>${c.ipo.sym}</b> <span class="chip good">yours</span><div class="muted sub">${esc(coName(c))}</div></td><td>${fdate(c.ipo.listH)}</td><td class="n">${NF.format(c.ipo.px)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">The pipeline is empty for now.</p>'}</div></section>
+    <div class="panel-b">${soon.length?`<div class="tbl-wrap"><table><thead><tr><th>Code</th><th>Listing</th><th class="n">Offer price</th></tr></thead><tbody>${soon.map(st=>`<tr class="click" data-act="showsym" data-v="${st.s}"><td><b>${st.s}</b><div class="muted sub">${esc(st.n)} · ${esc(st.sec)}</div></td><td>${fkey(st.ipo)}</td><td class="n">${st.ipx?pxF(st.ipx):'—'}</td></tr>`).join('')}${S.C.filter(c=>c.ipo).map(c=>`<tr><td><b>${c.ipo.sym}</b> <span class="chip good">yours</span><div class="muted sub">${esc(coName(c))}</div></td><td>${fdate(c.ipo.listH)}</td><td class="n">${NF.format(c.ipo.px)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">The pipeline is empty for now.</p>'}</div></section>
   <section class="panel"><div class="panel-h"><h3>Recent listings</h3><span class="eyebrow">last two years</span></div>
-    <div class="panel-b">${recent.length?LH(()=>`<table><thead><tr><th>Code</th><th>Listed</th><th class="n">Offer</th><th class="n">Last</th><th class="n">Since IPO</th></tr></thead><tbody>${recent.map(st=>{ const q=quote(st.s,S.h), r=q/st.ipx-1; return `<tr class="click" data-act="showsym" data-v="${st.s}"><td><b>${st.s}</b>${st.co?' <span class="chip good">yours</span>':''}</td><td>${fkey(st.ipo)}</td><td class="n">${NF.format(st.ipx)}</td><td class="n">${NF.format(q)}</td><td class="n ${cls(r)}">${sgn(r,x=>pc(x,1))}</td></tr>`; }).join('')}</tbody></table>`,'div','tbl-wrap'):'<p class="note">No company has listed in the last two years.</p>'}</div></section>
+    <div class="panel-b">${recent.length?LH(()=>`<table><thead><tr><th>Code</th><th>Listed</th><th class="n">Offer</th><th class="n">Last</th><th class="n">Since IPO</th></tr></thead><tbody>${recent.map(st=>{ const q=quote(st.s,S.h), r=q/st.ipx-1; return `<tr class="click" data-act="showsym" data-v="${st.s}"><td><b>${st.s}</b>${st.co?' <span class="chip good">yours</span>':''}</td><td>${fkey(st.ipo)}</td><td class="n">${pxF(st.ipx)}</td><td class="n">${NF.format(q)}</td><td class="n ${cls(r)}">${sgn(r,x=>pc(x,1))}</td></tr>`; }).join('')}</tbody></table>`,'div','tbl-wrap'):'<p class="note">No company has listed in the last two years.</p>'}</div></section>
   </div>`;
 }
 function vListed(){
   const ts=S.C.filter(c=>c.tbk);
-  if(!ts.length) return `<section class="panel"><div class="panel-h"><h3>Your listed companies</h3></div><div class="panel-b"><p class="note">None of your companies is listed yet. Once a PT has twelve months of accounts, Rp 5 M of net assets, a profit and a full board, the <b>IPO desk</b> can take it public. Listing brings in new money and puts a market price on your stake, at the cost of sharing profit and control with public investors.</p><div><button class="btn pri" data-act="mtab" data-v="ipo">Open the IPO desk</button></div></div></section>`;
+  if(!ts.length) return `<section class="panel"><div class="panel-h"><h3>Your listed companies</h3></div><div class="panel-b"><p class="note">None of your companies is listed yet. Once a PT has twelve months of accounts, ${rp(IPO_MIN_EQ*Math.min(1,cpi(S.h)/cpi(H2005)))} of net assets, a profit and a full board, the <b>IPO desk</b> can take it public. Listing brings in new money and puts a market price on your stake, at the cost of sharing profit and control with public investors.</p><div><button class="btn pri" data-act="mtab" data-v="ipo">Open the IPO desk</button></div></div></section>`;
   return ts.map(c=>listedCard(c,true)).join('');
 }
 function listedCard(c,full){

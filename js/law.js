@@ -4,7 +4,7 @@
    ============================================================ */
 const H_UU40=hK(20070816), H_CIPTA=hK(20201102), H_PTP=hK(20210202), H_KUR=hK(20071105), H_IDX=hK(20071203), H_LOT=hK(20140106), H_LPS=hK(20050922);
 function lotSize(h){ return h<H_LOT?500:100; }
-function exName(h){ return h<H_IDX?'Bursa Efek Jakarta (BEJ)':'Bursa Efek Indonesia (BEI / IDX)'; }
+function exName(h){ return keyH(h)<19770810?'Bursa Efek Jakarta (old board, PPUE 1952)':h<H_IDX?'Bursa Efek Jakarta (BEJ)':'Bursa Efek Indonesia (BEI / IDX)'; }
 // State enterprise law by date. UU 19 Prp/1960 made the seized Dutch firms Perusahaan Negara (PN);
 // UU 9/1969 replaced PN with three forms: Perjan, Perum and Persero. UU 19/2003 kept only Perum and Persero.
 const H_PN=hK(19600101), H_UU9=hK(19690801), H_UU1=hK(19960307), H_BUMN03=hK(20030619), H_MBUMN=hK(19980316);
@@ -66,6 +66,9 @@ function kurTerms(h){
   return {mikroMax: y<2015?20e6 : y<2020?25e6 : y<2023?50e6 : 100e6, mikroRate: r??0.22, kecilMax:500e6, kecilRate: r??0.13};
 }
 const savRate = h => Math.max(0.005, biRate(h)*0.25);
+// Final tax on deposit interest starts with Pakto 27 (October 1988); the deposito minimum moves with prices.
+const intTaxed = h => keyH(h)>=19881027;
+const depMin = h => rmoney(1e6*cpi(h)/cpi(H2005),1);
 const depRate = (h,m) => Math.max(0.01, biRate(h)-0.0075+({1:0,3:0.0025,6:0.004,12:0.005}[m]||0));
 const kmkRate = h => biRate(h)+0.055;
 const ktaRate = h => biRate(h)+0.13;

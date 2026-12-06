@@ -83,6 +83,7 @@ const SEED=[
   {hid:'bni',name:'Bank Negara Indonesia',form:'CV',reg:'3171',units:[['bank','3171',1],['bank','3578',0],['bank','1271',0],['bank','7371',0]],cash:10},
   {hid:'bri',name:'Bank Rakyat Indonesia',form:'CV',reg:'3171',units:[['bank','3171',0],['bank','3374',0],['bank','3578',0],['bank','3273',0]],cash:10},
   {hid:'btn',name:'Bank Tabungan Pos',form:'UD',reg:'3171',units:[['bank','3171',0]],cash:8},
+  {hid:'bin',name:'Bank Industri Negara',form:'CV',reg:'3171',units:[['bank','3171',0]],cash:6},
   {hid:'ppd',name:'Pengangkutan Djakarta',form:'CV',reg:'3171',units:[['bis','3171',1]]},
   {hid:'damri',name:'DAMRI',form:'UD',reg:'3171',units:[['bis','3273',0],['bis','3578',0],['bis','1271',0]]},
   {hid:'pegadaian',name:'Pegadaian',form:'UD',reg:'3171',units:[['pegadaian','3171',1],['pegadaian','3578',0]]},
@@ -139,7 +140,7 @@ function bringIn(o,msg){ const c=mkCo(o); S.stat.pmn+=c.paidIn; hlog(`${msg} ${c
 const assetsOf=c=>Math.max(0,c.cash)+depSum(c)+unitBook(c);
 function hitLoss(hid,frac,msg){ const c=byHid(hid); if(!c) return; const amt=rmoney(frac*Math.max(assetsOf(c),1),1e3); c.cash-=amt; book(c,'loss',amt); hlog(`${msg} ${coName(c)} books a loss of ${rp(amt)}.`); }
 // One state company swallows another (by its history id).
-function absorb(intoHid,fromHid){ const A=byHid(intoHid), B=byHid(fromHid); if(!A||!B) return false; const r=mergeCos(A,B,{fee:0,label:'merger'}); if(r){ A.cash+=B.cash; B.cash=0; A.units.push(...B.units); B.units=[]; S.C.splice(S.C.indexOf(B),1); } if(S.sel.co===B.id) S.sel.co=A.id; return true; }
+function absorb(intoHid,fromHid){ const A=byHid(intoHid), B=byHid(fromHid); if(!A||!B) return false; const r=mergeCos(A,B,{fee:0,label:'merger'}); if(r){ A.cash+=B.cash; B.cash=0; A.units.push(...B.units); B.units=[]; S.C.splice(S.C.indexOf(B),1); } remapBank(B.id,A.id); if(S.sel.co===B.id) S.sel.co=A.id; return true; }
 const usdAmt=m=>m*1e6*usd(S.h);
 
 const HIST=[
@@ -172,7 +173,7 @@ const HIST=[
   [19950620,()=>{ rename('ptt','Pos Indonesia','PT','PP 5/1995: PT Pos Indonesia (Persero).'); }],
   [19960311,()=>{ rename('ppn','Perkebunan Nusantara III','PT','The estate companies are regrouped into the PTPNs.'); rename('ppnj','Perkebunan Nusantara XI','PT','The Java sugar estates become PTPN.'); }],
   [19980601,()=>{ rename('ka','Kereta Api Indonesia','PT','PP 19/1998: PT Kereta Api (Persero).'); }],
-  [19981002,()=>{ const c=byHid('bank'); if(!c) return; absorb('bank','bdn'); absorb('bank','bktn'); c.name='Bank Mandiri'; for(const r of ['3171','3578','1271']) mkUnit(c,'bank',r,1,0.3); hitLoss('bank',0.7,'Bank Bumi Daya, Bank Dagang Negara, Bank Exim and Bapindo merge into Bank Mandiri, carrying the bad loans of the 1998 crisis.'); }],
+  [19981002,()=>{ const c=byHid('bank'); if(!c) return; absorb('bank','bdn'); absorb('bank','bktn'); absorb('bank','bin'); c.name='Bank Mandiri'; for(const r of ['3171','3578','1271']) mkUnit(c,'bank',r,1,0.3); hitLoss('bank',0.7,'Bank Bumi Daya, Bank Dagang Negara, Bank Exim and Bapindo merge into Bank Mandiri, carrying the bad loans of the 1998 crisis.'); }],
   [20001201,()=>{ for(const [hid,nm,reg] of [['rscm','RSUP Dr. Cipto Mangunkusumo','3171'],['rsf','RSUP Fatmawati','3174'],['rshs','RSUP Dr. Hasan Sadikin','3273'],['rsk','RSUP Dr. Kariadi','3374'],['rss','RSUP Dr. Sardjito','3404'],['rsws','RSUP Dr. Wahidin Sudirohusodo','7371']]) if(REG[reg]) mkCo({hid,name:nm,form:'UD',reg,units:[['rs',reg,reg==='3171'?2:1]],cash:2,bookF:0.7}); hlog('PP 116–125/2000: thirteen central hospitals become Perusahaan Jawatan (RS Perjan) under the state-enterprise portfolio.'); }],
   [20021215,()=>{ sellOff('indosat','STT of Singapore',c=>ownPct(c,'P')*(c.tbk?mcap(c):equity(c))*1.3*0.42,'Divestment: 41,94% of Indosat is sold to Singapore Technologies Telemedia, and the state keeps only a minority.'); }],
   [20030917,()=>{ rename('permina','Pertamina','PT','PP 31/2003: Pertamina becomes PT Pertamina (Persero).'); }],
@@ -196,7 +197,8 @@ const HIST=[
   [19730101,()=>{ rename('bendasraya','Asuransi Jasa Indonesia','PT','Bendasraya merges with Umum Internasional Underwriters into Asuransi Jasa Indonesia (Jasindo).'); }],
   [19840101,()=>{ rename('damri','DAMRI','CV','DAMRI becomes a Perum.'); rename('ppd','Pengangkutan Penumpang Djakarta',null,'PPD becomes Perum PPD.'); }],
   [19840701,()=>{ rename('jiwasraya','Asuransi Jiwasraya','PT','Jiwasraya becomes a Persero.'); }],
-  [19920102,()=>{ for(const [h,n] of [['btn','Bank Tabungan Negara'],['bdn','Bank Dagang Negara'],['bktn','Bank Ekspor Impor Indonesia'],['bri','Bank Rakyat Indonesia'],['bni','Bank Negara Indonesia']]) rename(h,n,'PT','UU 7/1992: the state banks become Persero.'); }],
+  [19601029,()=>{ rename('bin','Bank Pembangunan Indonesia',null,'Perpu 21/1960: Bank Industri Negara becomes Bapindo, the state development bank for industry and estates.'); }],
+  [19920102,()=>{ for(const [h,n] of [['btn','Bank Tabungan Negara'],['bdn','Bank Dagang Negara'],['bktn','Bank Ekspor Impor Indonesia'],['bin','Bank Pembangunan Indonesia'],['bri','Bank Rakyat Indonesia'],['bni','Bank Negara Indonesia']]) rename(h,n,'PT','UU 7/1992: the state banks become Persero.'); }],
   [20030801,()=>{ const c=byHid('dharma'); if(!c) return; absorb('dharma','tjipta'); absorb('dharma','pantja'); rename('dharma','Perusahaan Perdagangan Indonesia','PT','Dharma Niaga, Tjipta Niaga and Pantja Niaga merge into PT Perusahaan Perdagangan Indonesia (PPI).'); }],
   [20181010,()=>{ hitLoss('jiwasraya',1.3,'Jiwasraya cannot pay its maturing savings-plan policies: years of investments in illiquid "fried" stocks come to light.'); }],
 ];

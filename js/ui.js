@@ -31,7 +31,7 @@ function shell(){
     </div>
     <div class="bar-stats">
       <div><span>Kas Negara</span>${L(()=>[rp(S.P.cash),S.P.cash<0?'down':''],'b')}</div>
-      <div class="bar-ihsg"><span>IHSG</span>${L(()=>{ if(keyH(S.h)<K_BEJ) return ['opens 1977','']; const q=quote('IHSG',S.h),p=prevClose('IHSG',S.h);return [q.toLocaleString('id-ID',{maximumFractionDigits:0})+' '+sgn(q/p-1,x=>pc(x,1)),cls(q-p)];},'b')}</div>
+      <div class="bar-ihsg">${L(()=>keyH(S.h)<K_BEJ?'Bursa':'IHSG','span')}${L(()=>{ const q=quote('IHSG',S.h),p=prevClose('IHSG',S.h);return [q.toLocaleString('id-ID',{maximumFractionDigits:0})+' '+sgn(q/p-1,x=>pc(x,1)),cls(q-p)];},'b')}</div>
       <div><span>Value to the state</span>${L(()=>rp(scoreP()),'b')}</div>
       <button class="icon-btn" data-act="theme" title="Light or dark theme" aria-label="Switch between light and dark theme">◐</button>
       <button class="icon-btn" data-act="menu">Save &amp; game</button>
@@ -273,8 +273,8 @@ function vBank(){
   const a=acct(S.sel.acct), isP=a.id==='P';
   const prods=isP?['KTA']:['KMK','KUR'];
   return `
-  <section class="panel"><div class="panel-h"><div><h2>Bank Sentosa</h2><div class="note">A fictional national bank. Rates follow the central bank policy rate. Deposits are covered by LPS: ${L(()=>lpsCap(S.h))}.</div></div>${acctPicker('bankacct')}</div>
-    <div class="panel-b"><div class="grid3">
+  <section class="panel"><div class="panel-h"><div><h2>${esc(bankName(a))}</h2><div class="note">${bankOf(a)?'A state bank in your portfolio.':'A private bank, standing in for the private banks of the day.'} Rates follow the central bank policy rate. Deposit guarantee: ${L(()=>lpsCap(S.h))}.</div></div>${acctPicker('bankacct')}</div>
+    <div class="panel-b">${bankPanelHead(a)}<div class="grid3">
       <div class="rows">
         <div class="row"><span class="k">${isP?'Rekening (personal account)':'Rekening (company account)'}</span>${L(()=>[rp(a.cash),a.cash<0?'down':''],'span','v')}</div>
         <div class="row"><span class="k">Deposito</span>${L(()=>rp(depSum(a)),'span','v')}</div>
@@ -285,10 +285,10 @@ function vBank(){
         <div class="row"><span class="k">${L(()=>biName(S.h))}</span>${L(()=>pc(biRate(S.h)),'span','v')}</div>
         <div class="row"><span class="k">Rekening interest</span>${L(()=>pc(savRate(S.h)),'span','v')}</div>
         <div class="row"><span class="k">Deposito 1 / 3 / 6 / 12 mo</span>${L(()=>[1,3,6,12].map(m=>pc(depRate(S.h,m),2)).join(' · '),'span','v')}</div>
-        <div class="row"><span class="k">${isP?'KTA personal loan':'Kredit Modal Kerja'}</span>${L(()=>pc(isP?ktaRate(S.h):kmkRate(S.h)),'span','v')}</div>
+        <div class="row"><span class="k">${isP?'KTA personal loan':'Kredit Modal Kerja'}</span>${L(()=>pc(loanRate(isP?'KTA':'KMK',1,a)),'span','v')}</div>
         ${isP?'':`<div class="row"><span class="k">KUR (Mikro / Kecil)</span>${L(()=>{const t=kurTerms(S.h);return t?pc(t.mikroRate,0)+' / '+pc(t.kecilRate,0):'from Nov 2007';},'span','v')}</div>`}
       </div>
-      <p class="note">There is no cash box: every sale, salary and dividend lands in the rekening, which earns interest monthly with a <b>20% final tax</b> on balances above Rp 7,5 juta. A negative balance is an overdraft at 2% a month. A missed instalment worsens your kolektibilitas; at 3 or worse banks refuse new credit, and at 5 (Macet) they seize assets.</p>
+      <p class="note">There is no cash box: every sale, salary and dividend lands in the rekening, which earns interest monthly${intTaxed(S.h)?` with a <b>20% final tax</b> on balances above ${rp(7.5e6*cpi(S.h)/cpi(H2005))}`:' (interest on bank balances is not taxed until Pakto 27 in October 1988)'}. Deposito starts at ${rp(depMin(S.h))}. A negative balance is an overdraft at 2% a month. A missed instalment worsens your kolektibilitas; at 3 or worse banks refuse new credit, and at 5 (Macet) they seize assets.</p>
     </div></div></section>
   <div class="grid2">
     <section class="panel"><div class="panel-h"><h3>Deposito</h3></div><div class="panel-b">
@@ -296,7 +296,7 @@ function vBank(){
         <label class="f">Term<select id="dep-m"><option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12" selected>12 months</option></select></label></div>
       <label class="check"><input type="checkbox" id="dep-aro" checked> Automatic roll-over (ARO)</label>
       <div class="btns"><button class="btn pri" data-act="opendep">Open deposito</button></div>
-      ${LH(()=>a.deps.length?`<div class="tbl-wrap"><table><thead><tr><th class="n">Principal</th><th class="n">Rate</th><th>Matures</th><th></th></tr></thead><tbody>${a.deps.map(d=>`<tr><td class="n">${rp(d.amt)}</td><td class="n">${pc(d.r)}</td><td>${fdate(d.mat)}${d.aro?' · ARO':''}</td><td><button class="btn sm" data-act="breakdep" data-v="${d.id}">Break</button></td></tr>`).join('')}</tbody></table></div><p class="note">Breaking early forfeits interest and costs a 0,5% penalty.</p>`:'<p class="note">No deposito yet. Money moves from the rekening and back at maturity.</p>')}
+      ${LH(()=>a.deps.length?`<div class="tbl-wrap"><table><thead><tr><th class="n">Principal</th><th class="n">Rate</th><th>Matures</th><th></th></tr></thead><tbody>${a.deps.map(d=>`<tr><td class="n">${rp(d.amt)}</td><td class="n">${pc(d.r)}</td><td>${fdate(d.mat)}${d.aro?' · ARO':''}<div class="muted" style="font-size:.75rem">${esc(lenderName(d))}</div></td><td><button class="btn sm" data-act="breakdep" data-v="${d.id}">Break</button></td></tr>`).join('')}</tbody></table></div><p class="note">Breaking early forfeits interest and costs a 0,5% penalty.</p>`:'<p class="note">No deposito yet. Money moves from the rekening and back at maturity.</p>')}
     </div></section>
     <section class="panel"><div class="panel-h"><h3>Loans</h3></div><div class="panel-b">
       <div class="fields">
@@ -306,7 +306,7 @@ function vBank(){
       </div>
       <p class="note">${L(()=>{ const p=document.getElementById('ln-p')?.value||prods[0]; const amt=+document.getElementById('ln-amt')?.value||0, n=+document.getElementById('ln-n')?.value||24; const lim=loanLimit(a,p); const r=amt>0?loanRate(p,amt,a):loanRate(p,1,a); const chk=amt>0?loanCheck(a,p,amt):null; return `Limit ${rp(lim)} at ${pc(r)}.`+(amt>0?` Instalment ${rp(annuity(amt,r,n))}/month.`:'')+(chk?' '+chk:''); })}</p>
       <div class="btns"><button class="btn pri" data-act="loan">Apply</button></div>
-      ${LH(()=>a.loans.length?`<div class="tbl-wrap"><table><thead><tr><th>Loan</th><th class="n">Balance</th><th class="n">Instalment</th><th>Next due</th><th></th></tr></thead><tbody>${a.loans.map(l=>`<tr><td>${esc(l.name)}<div class="muted" style="font-size:.75rem">${pc(l.r)} · ${l.left} left${l.miss?` · <span class="down">${l.miss} missed</span>`:''}</div></td><td class="n">${rp(l.bal)}</td><td class="n">${rp(l.pay)}</td><td>${fdate(l.due)}</td><td><button class="btn sm" data-act="payoff" data-v="${l.id}">Pay off</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="note">No loans.</p>')}
+      ${LH(()=>a.loans.length?`<div class="tbl-wrap"><table><thead><tr><th>Loan</th><th class="n">Balance</th><th class="n">Instalment</th><th>Next due</th><th></th></tr></thead><tbody>${a.loans.map(l=>`<tr><td>${esc(l.name)}<div class="muted" style="font-size:.75rem">${esc(lenderName(l))} · ${pc(l.r)} · ${l.left} left${l.miss?` · <span class="down">${l.miss} missed</span>`:''}</div></td><td class="n">${rp(l.bal)}</td><td class="n">${rp(l.pay)}</td><td>${fdate(l.due)}</td><td><button class="btn sm" data-act="payoff" data-v="${l.id}">Pay off</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="note">No loans.</p>')}
     </div></section>
   </div>
   ${bondPanel(a)}`;
@@ -366,7 +366,7 @@ function lineChart(cv,pts,fmtY,fmtX){
   const s=setupCanvas(cv); if(!s||pts.length<2) return; const {g,w,h}=s;
   const ink=tok('--ink'), mut=tok('--muted'), rule=tok('--rule'), acc=tok('--accent');
   let lo=Infinity,hi=-Infinity; for(const p of pts){ lo=Math.min(lo,p[1]); hi=Math.max(hi,p[1]); }
-  if(hi===lo){ hi+=1; lo-=1; } const pad=(hi-lo)*0.08; lo-=pad; hi+=pad;
+  if(hi===lo){ hi+=1; lo-=1; } const pad=(hi-lo)*0.08, pos=lo>=0; lo-=pad; hi+=pad; if(pos&&lo<0) lo=0;
   const L0=58,R=10,T=10,B=22, x=i=>L0+(w-L0-R)*(pts[i][0]-pts[0][0])/((pts[pts.length-1][0]-pts[0][0])||1), y=v=>T+(h-T-B)*(1-(v-lo)/(hi-lo));
   g.font='11px '+tok('--f-mono'); g.fillStyle=mut; g.strokeStyle=rule; g.lineWidth=1;
   for(let i=0;i<=3;i++){ const v=lo+(hi-lo)*i/3, yy=Math.round(y(v))+.5; g.beginPath(); g.moveTo(L0,yy); g.lineTo(w-R,yy); g.stroke(); g.textAlign='right'; g.fillText(fmtY(v),L0-6,yy+4); }
@@ -393,7 +393,7 @@ function drawCharts(){
     const k=cv.dataset.chart;
     if(k==='nw'){ let pts=S.nwh; if(pts.length>600){ const st=Math.ceil(pts.length/600); pts=pts.filter((_,i)=>i%st===0||i===S.nwh.length-1); } pts=pts.concat([[S.h,nwP()]]); lineChart(cv,pts,v=>rp(v).replace('Rp ',''),h=>fdate(h)); }
     else if(k==='y10'){ const last=lastFullIdx(S.h), pts=[]; const step=Math.max(1,Math.floor(last/500)); for(let i=0;i<=last;i+=step) pts.push([hK(TD[i]),MK.Y10[i]]); pts.push([S.h,y10At(S.h)]); lineChart(cv,pts,v=>v.toFixed(1).replace('.',',')+'%',h=>fdate(h)); }
-    else if(k==='sym'){ const s=S.sel.sym, last=lastFullIdx(S.h), n={'1M':22,'6M':126,'1Y':250,'5Y':1250,'ALL':99999}[S.sel.range]; const a=Math.max(0,last-n,STK[s]?.ipo?tdLE(STK[s].ipo):0), pts=[]; const step=Math.max(1,Math.floor((last-a)/500)); for(let i=a;i<=last;i+=step) pts.push([hK(TD[i]),MK[s][i]]); pts.push([S.h,quote(s,S.h)]); lineChart(cv,pts,v=>NF.format(Math.round(v)),h=>fdate(h)); }
+    else if(k==='sym'){ const s=S.sel.sym, last=lastFullIdx(S.h), n={'1M':22,'6M':126,'1Y':250,'5Y':1250,'ALL':99999}[S.sel.range]; const a=Math.max(0,last-n,STK[s]?.ipo?tdLE(STK[s].ipo):0), pts=[]; const step=Math.max(1,Math.floor((last-a)/500)); const now=tdLE(keyH(S.h)); for(let i=a;i<=last;i+=step) pts.push([hK(TD[i]),MK[s][i]*adjF(s,i,now)]); pts.push([S.h,quote(s,S.h)]); lineChart(cv,pts,v=>s==='IHSG'?NF.format(Math.round(v)):pxF(v),h=>fdate(h)); }
     else if(k==='map') drawMap(cv);
     else if(k==='pie') drawPie(cv);
     else if(k.startsWith('co:')){ const c=acct(k.slice(3)); if(c) barChart(cv,c.hist.concat(c.mon.rev?[{k:yearOf(S.h)*100+dOf(S.h).getUTCMonth()+1,rev:c.mon.rev,net:netOf(c.mon)}]:[])); }
@@ -634,11 +634,11 @@ const ACT={
   bondbuy:()=>{ const a=acct(S.sel.acct); if(err(buyBond(a,document.getElementById('bd-key').value,+document.getElementById('bd-amt').value))) return; render(); },
   bondsell:d=>{ const a=acct(S.sel.acct), b=(a.bonds||[]).find(x=>x.id===d.v); if(!b) return; askConfirm(`Sell ${rp(b.face)} of ${esc(b.name)} for about ${rp(b.face*bondPx(b)*0.998)} at today's market price?`,'Sell',()=>{ if(err(sellBond(a,d.v))) return; render(); }); },
   opendep:()=>{ const a=acct(S.sel.acct), amt=+document.getElementById('dep-amt').value||0, m=+document.getElementById('dep-m').value, aro=document.getElementById('dep-aro').checked;
-    if(amt<1e6) return err('Deposito starts at Rp 1 juta.'); if(a.cash<amt) return err('Not enough in the rekening.');
-    const r=depRate(S.h,m); a.cash-=amt; a.deps.push({id:nid('D'),amt,r,m,mat:addMonths(S.h,m),aro}); logm(`${acctName(a.id)} opened a ${m}-month deposito of ${rp(amt)} at ${pc(r)}.`); render(); },
-  breakdep:d=>{ const a=acct(S.sel.acct), dp=a.deps.find(x=>x.id===d.v); if(!dp) return; const pen=dp.amt*0.005; a.cash+=dp.amt-pen; book(a,'intx',pen); a.deps.splice(a.deps.indexOf(dp),1); logm(`${acctName(a.id)} broke a deposito early: ${rp(dp.amt-pen)} returned after penalty.`,'bad'); render(); },
+    const mn=depMin(S.h); if(amt<mn) return err(`Deposito starts at ${rp(mn)}.`); if(a.cash<amt) return err('Not enough in the rekening.');
+    const r=depRate(S.h,m); a.cash-=amt; a.deps.push({id:nid('D'),amt,r,m,mat:addMonths(S.h,m),aro,bk:bankId(a)}); logm(`${acctName(a.id)} opened a ${m}-month deposito of ${rp(amt)} at ${pc(r)} with ${bankName(a)}.`); render(); },
+  breakdep:d=>{ const a=acct(S.sel.acct), dp=a.deps.find(x=>x.id===d.v); if(!dp) return; const pen=dp.amt*0.005; a.cash+=dp.amt-pen; book(a,'intx',pen); bankGets(lenderOf(dp),pen); a.deps.splice(a.deps.indexOf(dp),1); logm(`${acctName(a.id)} broke a deposito early: ${rp(dp.amt-pen)} returned after penalty.`,'bad'); render(); },
   loan:()=>{ const a=acct(S.sel.acct); if(err(takeLoan(a.id,document.getElementById('ln-p').value,+document.getElementById('ln-amt').value,+document.getElementById('ln-n').value))) return; render(); },
-  payoff:d=>{ const a=acct(S.sel.acct), l=a.loans.find(x=>x.id===d.v); if(!l) return; const amt=l.bal*1.01; if(a.cash<amt) return err(`Pay-off needs ${rp(amt)} in the rekening (balance + 1% early repayment fee).`); a.cash-=amt; book(a,'intx',l.bal*0.01); a.loans.splice(a.loans.indexOf(l),1); logm(`${acctName(a.id)} paid off ${l.name} early (${rp(amt)}).`,'good'); render(); },
+  payoff:d=>{ const a=acct(S.sel.acct), l=a.loans.find(x=>x.id===d.v); if(!l) return; const amt=l.bal*1.01; if(a.cash<amt) return err(`Pay-off needs ${rp(amt)} in the rekening (balance + 1% early repayment fee).`); a.cash-=amt; book(a,'intx',l.bal*0.01); bankGets(lenderOf(l),l.bal*0.01); a.loans.splice(a.loans.indexOf(l),1); logm(`${acctName(a.id)} paid off ${l.name} early (${rp(amt)}).`,'good'); render(); },
   sym:d=>{ S.sel.sym=d.v; render(); },
   range:d=>{ S.sel.range=d.v; render(); },
   buy:()=>orderFromForm('buy'),

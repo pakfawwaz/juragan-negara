@@ -54,14 +54,53 @@ const STOCKS2=[
   {s:'SIDO',n:'Sido Muncul',sec:'Pharmaceuticals',b:0.6,y:0.05,ipo:20131218,ipx:290,pop:1.2,p:[null,null,null,null,null,null,null,null,null,350,305,275,260,272,420,638,805,865,755,525,590]},
   {s:'TOWR',n:'Sarana Menara Nusantara',sec:'Telecom towers',b:0.8,y:0.02,ipo:20100308,ipx:210,pop:1.25,p:[null,null,null,null,null,null,230,204,456,550,830,950,716,800,690,805,960,1125,1100,990,655]},
 ];
-for(const st of [...STOCKS,...STOCKS2]){ const f=st.p.find(v=>v!=null); st.p=st.p.map(v=>v==null?f:v); }
-// The Jakarta exchange reopened on 10 Aug 1977. Historical stocks are only modelled from 2000.
-const K_BEJ=19770810;
-const listed=(sym,h)=>{ const k=keyH(h); if(sym==='IHSG') return k>=K_BEJ; const st=STK[sym]; if(!st) return false; if(st.co) return k>=st.ipo; return k>=Math.max(st.ipo||0,20000103); };
-const STK=Object.fromEntries([...STOCKS,...STOCKS2].map(s=>[s.s,s]));
+// Older private firms that were trading in Indonesia by 1959. Same approximate year-end closes 2004..2024; own random stream.
+const STOCKS3=[
+  {s:'BATA',n:'Sepatu Bata',sec:'Footwear',b:0.6,y:0.03,p:[220,250,300,350,280,450,700,900,1100,1200,1100,900,700,650,600,500,450,380,250,90,60]},
+  {s:'MLBI',n:'Multi Bintang Indonesia',sec:'Brewery',b:0.6,y:0.06,p:[1000,1200,1500,1800,1400,2400,4000,4500,7400,12000,11950,8200,11750,13675,16000,15500,9700,7800,7600,6800,6600]},
+  {s:'DLTA',n:'Delta Djakarta',sec:'Brewery',b:0.5,y:0.06,p:[400,450,500,600,500,800,1200,1800,2400,7600,7800,5200,5000,4590,5500,6800,4400,3740,3830,3530,2270]},
+  {s:'GDYR',n:'Goodyear Indonesia',sec:'Tyres',b:0.8,y:0.02,p:[600,600,650,700,550,700,900,1200,1400,1700,1650,1500,1600,1750,1600,1500,1400,1150,1300,1250,1300]},
+  {s:'GJTL',n:'Gajah Tunggal',sec:'Tyres',b:1.5,y:0.01,p:[600,550,800,850,190,700,2000,2000,2100,1700,1400,600,1100,700,650,600,700,700,550,1100,1170]},
+  {s:'TSPC',n:'Tempo Scan Pacific',sec:'Pharmaceuticals',b:0.7,y:0.03,p:[700,800,1000,1200,800,1100,1600,2400,3700,3250,2865,1750,1970,1800,1390,1395,1400,1500,1500,1900,2080]},
+  {s:'ULTJ',n:'Ultrajaya Milk',sec:'Dairy & drinks',b:0.7,y:0.02,p:[80,70,90,120,100,110,240,250,300,1100,750,780,900,1150,1340,1680,1600,1570,1475,1600,1700]},
+  {s:'RMBA',n:'Bentoel International',sec:'Tobacco',b:0.9,y:0,p:[90,100,150,500,150,250,300,400,600,500,450,500,600,500,400,400,400,400,400,400,400]},
+  {s:'LPPF',n:'Matahari Department Store',sec:'Retail',b:1.2,y:0.04,p:[300,250,400,500,300,700,1500,1900,10000,10000,12000,17600,15000,10000,5600,4250,1700,4000,4800,1700,1300]},
+  {s:'BDMN',n:'Bank Danamon',sec:'Banking',b:1.2,y:0.03,p:[3500,3600,5600,7000,3600,4300,6000,4100,5600,3775,4525,3200,3710,6950,7600,3950,3000,2400,2600,2650,2500]},
+  {s:'NISP',n:'Bank NISP',sec:'Banking',b:0.8,y:0.02,p:[600,700,800,900,700,750,1000,1300,1100,1100,1400,1300,1300,1000,850,850,750,700,750,1300,1350]},
+  {s:'ASBI',n:'Asuransi Bintang',sec:'Insurance',b:0.6,y:0.03,p:[120,110,130,150,120,150,200,300,280,300,320,330,330,350,350,300,300,280,300,320,300]},
+  {s:'ASRM',n:'Asuransi Ramayana',sec:'Insurance',b:0.6,y:0.04,p:[150,150,180,220,200,220,300,380,420,500,600,700,800,1000,1200,1300,1100,1100,1000,1000,900]},
+  {s:'BNII',n:'Bank Internasional Indonesia',sec:'Banking',b:1.1,y:0.01,p:[250,200,250,300,150,200,300,300,400,300,250,170,290,280,200,220,330,300,230,190,160]},
+];
+for(const st of [...STOCKS,...STOCKS2,...STOCKS3]){ const f=st.p.find(v=>v!=null); st.p=st.p.map(v=>v==null?f:v); }
+// The Jakarta exchange (PPUE, 1952) is open from the start of the game, with a board of firms already trading in 1959.
+// Bapepam reopened it as the BEJ on 10 Aug 1977; old-board shares were re-registered then at 1000 new shares for one.
+// Later names list on their real IPO dates. Listing everything from 1959 is a game liberty: the 1950s board was mostly bonds and Dutch shares.
+const K_BEJ=19770810, K_OPEN=19590102, OLD_F=1000;
+// Heineken's breweries were taken over in 1957 and handed back in 1967, so MLBI joins the board then.
+const OLD_BOARD={UNVR:0,HMSP:0,GGRM:19580626,ASII:0,BATA:0,MLBI:19670701,ASBI:0,ASRM:0,DLTA:0,GDYR:0,GJTL:0,TSPC:0,ULTJ:0,RMBA:0,LPPF:0,BDMN:0,NISP:0,BNII:19590515};
+const REAL_IPO={UNTR:19890919,JPFA:19891023,INCO:19900516,MYOR:19900704,INKP:19900716,BUMI:19900730,CPIN:19910318,KLBF:19910730,BRPT:19931001,CTRA:19940328,INDF:19940714,AKRA:19941003,MEDC:19941012,AALI:19971209};
+// Placed under government control during Konfrontasi and the 1965 crisis, handed back under the 1967 foreign investment law (approximate dates).
+const SUSP={UNVR:[19650101,19670101],GDYR:[19650301,19670701]};
+const STK=Object.fromEntries([...STOCKS,...STOCKS2,...STOCKS3].map(s=>[s.s,s]));
+for(const st of Object.values(STK)){
+  if(st.s in OLD_BOARD){ st.l=Math.max(K_OPEN,OLD_BOARD[st.s]); st.old=1; }
+  else { if(!st.ipo&&REAL_IPO[st.s]) st.ipo=REAL_IPO[st.s]; st.l=st.ipo||20000103; }
+  if(SUSP[st.s]) st.sus=SUSP[st.s];
+}
+const suspended=(st,k)=>!!st.sus&&k>=st.sus[0]&&k<st.sus[1];
+const listed=(sym,h)=>{ const k=keyH(h); if(sym==='IHSG'||sym==='IXC') return true; const st=STK[sym]; if(!st) return false; if(st.co) return k>=st.ipo; return k>=st.l&&!suspended(st,k); };
+const notYet=(st,k)=>!st.co&&k<st.l;
 let SYMS=Object.keys(STK).sort();
 function tick(p){ return p<200?1:p<500?2:p<2000?5:p<5000?10:25; }
 const roundTick = p => { const t=tick(p); return Math.max(t, Math.round(p/t)*t); };
+// Before 2000 prices can be small: they move in steps of three significant digits.
+const sig3=p=>p>0?+p.toPrecision(3):p;
+const roundPx=(p,k)=>k<20000103&&p<200?sig3(p):roundTick(p);
+const stepPx=(p,k)=>k<20000103&&p<200?Math.pow(10,Math.floor(Math.log10(Math.max(p,1e-9)))-2):tick(p);
+// A price as shown: in old rupiah before the redenomination, three significant digits below Rp 1.000.
+function pxF(v){ v*=DISP(); return v>=1000?NF.format(Math.round(v)):v.toLocaleString('id-ID',{maximumSignificantDigits:3}); }
+// Old-board prices before the 1977 re-registration are per old share; this puts them on the scale of index i.
+const adjF=(sym,j,i)=>{ const st=STK[sym]; if(!st||!st.old) return 1; const s=MK.iS; return j<s&&i>=s?1/OLD_F:j>=s&&i<s?OLD_F:1; };
 
 let MK=null; // series → Float64Array of daily closes
 // Index of 31 Dec 2004 in the trading calendar. Before the 2000 start was added the calendar began here,
@@ -96,41 +135,68 @@ function buildMarket(seed){
   bridge(L,IHSG_EARLY.map(([k,v])=>[tdLE(k),Math.log(v)]).concat([[O,Math.log(1000.23)]]),rng0,0.013);
   for(const st of ALL) idioDraw(ID[st.s],YE0,rng0);
   yieldEarly(MK.Y10,rng0,O);
+  // The 1959 board has its own stream, so the older lists keep their paths.
+  const rng3=mulberry((seed>>>0)^0x1959d00d);
+  for(const st of STOCKS3){ ID[st.s]=new Float64Array(N); idioDraw(ID[st.s],YE,rng3); idioDraw(ID[st.s],YE0,rng3); }
   MK.IHSG=new Float64Array(N);
   for(let i=0;i<N;i++) MK.IHSG[i]=Math.round(Math.exp(L[i])*100)/100;
-  for(const st of ALL){
+  for(const st of [...ALL,...STOCKS3]){
     const LinS=new Float64Array(N), idio=ID[st.s];
     lin(LinS,st.p.map(Math.log),YE); lin(LinS,[...earlyCloses(st),st.p[0]].map(Math.log),YE0);
     // A listing starts from its offer price and first-day move, then drifts to the next year-end close.
-    if(st.ipo&&st.ipx){ const i0=ipoIdx(st), ye=(i0<O?YE0:YE).find(x=>x>i0);
+    if(st.ipo&&st.ipx&&st.ipo>=20000103){ const i0=ipoIdx(st), ye=(i0<O?YE0:YE).find(x=>x>i0);
       if(ye){ const a=Math.log(st.ipx*(st.pop||1)), b=LinS[ye]; for(let i=0;i<=ye;i++) LinS[i]=i<i0?Math.log(st.ipx):a+(b-a)*(i-i0)/(ye-i0); const d=st.b*(L[i0]-LinI[i0])+idio[i0], n=ye-i0; for(let i=i0;i<=ye;i++) LinS[i]-=d*(1-(i-i0)/n); } }
     const arr=new Float64Array(N);
     for(let i=0;i<N;i++) arr[i]=roundTick(Math.exp(LinS[i]+st.b*(L[i]-LinI[i])+idio[i]));
     MK[st.s]=arr;
   }
-  // Before 2000: the IHSG from the 1977 reopening (base 100 on 10 Aug 1982), flat at 100 before that.
+  // Before 2000: the IHSG from the 1977 reopening (base 100 on 10 Aug 1982). Before that the old board,
+  // driven by prices (CPI) and a real market factor that sinks into the 1965 crisis and recovers under the New Order.
   { const i0=tdLE(19991230), rngO=mulberry((seed>>>0)^0x1977b3e1), LO=new Float64Array(N);
     bridge(LO,IHSG_OLD.map(([k,v])=>[tdLE(k),Math.log(v)]),rngO,0.012);
-    const iB=tdLE(K_BEJ);
-    for(let i=0;i<i0;i++) MK.IHSG[i]=i<iB?100:Math.round(Math.exp(LO[i])*100)/100;
-    for(const st of ALL){ const a=MK[st.s]; for(let i=0;i<i0;i++) a[i]=a[i0]; }
+    let iB=tdLE(K_BEJ); if(TD[iB]<K_BEJ) iB++; MK.iS=iB;
+    for(let i=iB;i<i0;i++) MK.IHSG[i]=Math.round(Math.exp(LO[i])*100)/100;
+    const LC=new Float64Array(i0+1), LR=new Float64Array(i0+1);
+    for(let i=0;i<=i0;i++) LC[i]=Math.log(cpi(hK(TD[i])+9));
+    for(let i=iB;i<=i0;i++) LR[i]=Math.log(MK.IHSG[i])-LC[i];
+    const rngR=mulberry((seed>>>0)^0x0b0a7d59), rr=LR[iB];
+    bridge(LR,OLD_R.map(([k,v])=>[tdLE(k),Math.log(v)+rr]),rngR,0.011);
+    // A continuous index for benchmarks and market mood; the screen shows the old board as 1959 = 100.
+    MK.IXC=Float64Array.from(MK.IHSG); for(let i=0;i<iB;i++) MK.IXC[i]=Math.exp(LR[i]+LC[i]);
+    for(let i=0;i<iB;i++) MK.IHSG[i]=Math.round(MK.IXC[i]/MK.IXC[0]*10000)/100;
+    const rngS=mulberry((seed>>>0)^0x5eed1959);
+    for(const st of [...ALL,...STOCKS3]){ const a=MK[st.s];
+      if(st.l>=20000103){ for(let i=0;i<i0;i++) a[i]=a[i0]; continue; }
+      let il=tdLE(st.l); if(TD[il]<st.l) il++;
+      // Real growth from listing to 1999, so the 1999 close is met; idiosyncratic moves pinned at both ends.
+      const g=0.005+0.04*rngS(), c1=Math.log(a[i0])-LC[i0]-st.b*LR[i0], c0=c1-g*(i0-il)/250, n=i0-il;
+      const w=new Float64Array(n+1); for(let j=1;j<=n;j++) w[j]=w[j-1]+gauss(rngS)*0.012;
+      for(let i=il;i<i0;i++){ const f=(i-il)/n; a[i]=Math.exp(LC[i]+st.b*LR[i]+c0+(c1-c0)*f+w[i-il]-f*w[n]); }
+      for(let i=0;i<il;i++) a[i]=a[il];
+      if(st.old) for(let i=0;i<iB;i++) a[i]*=OLD_F;
+      for(let i=0;i<i0;i++) a[i]=roundPx(a[i],TD[i]);
+      if(st.ipo){ st.pop=st.pop||1.08; st.ipx=roundPx(a[il]/st.pop,st.ipo); }
+    }
     for(let i=0;i<i0;i++) if(!(MK.Y10[i]>3)) MK.Y10[i]=i<iB?12:MK.Y10[i0]; }
   syncTbk();
 }
+// Real level of the old board relative to the 1977 reopening (approximate): hyperinflation, the 1965 crisis, the oil boom.
+const OLD_R=[[19581229,1.6],[19601231,1.3],[19621231,0.95],[19640630,0.7],[19650930,0.45],[19660311,0.35],[19661231,0.55],[19681231,0.8],[19711231,1.05],[19741231,1.4],[19761231,0.95],[19770810,1]];
 const IHSG_OLD=[[19770810,100],[19801231,105],[19820810,100],[19831231,80],[19851231,66.5],[19871231,82.6],[19881231,305.1],[19891231,399.7],[19900404,681],[19901231,417.8],[19911231,247.4],[19921231,274.3],[19931231,588.8],[19941231,469.6],[19951231,513.8],[19961231,637.4],[19970708,740.8],[19971231,401.7],[19980921,256.8],[19981231,398],[19991230,676.92]];
 // First trading day on or after the listing date
 function ipoIdx(st){ let i=tdLE(st.ipo); if(TD[i]<st.ipo) i=Math.min(TD.length-1,i+1); return i; }
 function quote(sym,h){
   const arr=MK[sym], d=dOf(h), k=kOf(d), hr=d.getUTCHours(), i=tdLE(k);
   if(TD[i]===k && hr<16){
-    if(hr<9) return arr[Math.max(0,i-1)];
-    const f=(hr-8)/8, lp=Math.log(arr[Math.max(0,i-1)]), lc=Math.log(arr[i]);
+    const p0=arr[Math.max(0,i-1)]*adjF(sym,i-1,i);
+    if(hr<9) return p0;
+    const f=(hr-8)/8, lp=Math.log(p0), lc=Math.log(arr[i]);
     const v=Math.exp(lp+f*(lc-lp)+Math.sqrt(f*(1-f))*0.008*hg(i,hr,sym.charCodeAt(1)*31+sym.charCodeAt(2)));
-    return sym==='IHSG'?Math.round(v*100)/100:roundTick(v);
+    return sym==='IHSG'?Math.round(v*100)/100:sym==='IXC'?v:roundPx(v,k);
   }
   return arr[i];
 }
-function prevClose(sym,h){ const i=tdLE(keyH(h)); return MK[sym][Math.max(0,i-1)]; }
-function isOpen(h){ const d=dOf(h), k=kOf(d), hr=d.getUTCHours(); return k>=K_BEJ && TD[tdLE(k)]===k && hr>=9 && hr<16; }
+function prevClose(sym,h){ const i=tdLE(keyH(h)), j=Math.max(0,i-1); return MK[sym][j]*adjF(sym,j,i); }
+function isOpen(h){ const d=dOf(h), k=kOf(d), hr=d.getUTCHours(); return k>=K_OPEN && TD[tdLE(k)]===k && hr>=9 && hr<16; }
 function lastFullIdx(h){ const d=dOf(h), k=kOf(d), i=tdLE(k); return (TD[i]===k && d.getUTCHours()<16)? i-1 : i; }
 

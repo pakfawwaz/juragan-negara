@@ -2,8 +2,8 @@
 /* ============================================================
    FAMILY CAPITAL · what the money would have done elsewhere
    ============================================================ */
-function newBench(cap){ const q=quote('IHSG',S.h), c=cpi(S.h); return {contrib:cap,bDep:cap,bIhsgU:cap/q,bInfU:cap/c,fraudY:0}; }
-function bench(){ const B=S.bench; return {dep:B.bDep, ihsg:B.bIhsgU*quote('IHSG',S.h), inf:B.bInfU*cpi(S.h)}; }
+function newBench(cap){ const q=quote('IXC',S.h), c=cpi(S.h); return {contrib:cap,bDep:cap,bIhsgU:cap/q,bInfU:cap/c,fraudY:0}; }
+function bench(){ const B=S.bench; return {dep:B.bDep, ihsg:B.bIhsgU*quote('IXC',S.h), inf:B.bInfU*cpi(S.h)}; }
 const RANKS=[[3,'Arsitek BUMN','The portfolio you built is the backbone of the economy, and it paid its way.'],[1.8,'Menteri teladan','The state enterprises grew well beyond inflation and paid the treasury back.'],[1.2,'Pembina yang cakap','The portfolio grew faster than the economy.'],[0.8,'Biasa saja','The portfolio roughly grew with the economy.'],[0.3,'Beban APBN','The state enterprises cost the budget more than they returned.'],[-Infinity,'Skandal nasional','Most of what the Republic took over in 1958 has been lost.']];
 function finalEval(){ const b=bench(), nw=scoreP(), r=nw/Math.max(1,benchS()), k=RANKS.find(x=>r>=x[0]); return {nw,b,r,rank:k[1],rankTxt:k[2],yrs:(S.h-S.start)/8766,contrib:S.bench.contrib}; }
 
@@ -120,7 +120,7 @@ function deskRebalance(c,d){
   const rng=mulberry((S.seed^S.h^parseInt(c.id.slice(1)))>>>0), acts=[];
   const tgt={dep:M*w.dep,bond:M*w.bond,stk:M*w.stk}, band=Math.max(5e6,M*0.03);
   // shares: sell what is out of favour or overweight first, so cash is free for the rest
-  const uni=SYMS.filter(s=>listed(s,S.h)&&IDX30.has(s)), scored=uni.map(s=>[s,deskScore(c,d,s,rng)]).sort((a,b)=>b[1]-a[1]);
+  const uni=SYMS.filter(s=>listed(s,S.h)&&!STK[s].co&&(IDX30.has(s)||keyH(S.h)<20000103)), scored=uni.map(s=>[s,deskScore(c,d,s,rng)]).sort((a,b)=>b[1]-a[1]);
   const n=Math.max(1,S0.picks), picks=tgt.stk>5e6?scored.slice(0,n).map(x=>x[0]):[], per=picks.length?tgt.stk/picks.length:0;
   let traded=0;
   for(const s of Object.keys(c.hold)){ const v=c.hold[s].sh*quote(s,S.h), want=picks.includes(s)?per:0; if(v-want>Math.max(band/2,quote(s,S.h)*lot)){ const lots=Math.floor((v-want)/(quote(s,S.h)*lot)); if(lots>0&&!execOrder(c.id,s,'sell',lots,true)){ traded++; } } }

@@ -149,9 +149,10 @@ function monthClose(y,m){
       logm(`${coName(c)} has been in overdraft for two years. The minister of finance converts its ${rp(need)} shortfall into state capital (PMN non-tunai) and the BPK opens an audit. This counts fully against you.`,'bad'); toast('Forced restructuring',coName(c)); } }
   for(const c of S.C) if(c.form==='UD'&&c.cash<0&&c.parent==='P'){ const need=-c.cash; c.cash=0; c.paidIn+=need; S.stat.pmn+=need; logm(`${coName(c)}: the department budget covers its ${rp(need)} shortfall. A Perjan has no balance sheet of its own; this counts against you as state funding.`,'bad'); }
   for(const a of [S.P,...S.C]){
-    if(a.cash>0){ const gross=a.cash*savRate(h)/12, net=gross*(a.cash>7.5e6?0.8:1); a.cash+=net; book(a,'other',net); srcAdd(a,'int',net); }
-    else if(a.cash<0){ const od=-a.cash*0.02; a.cash-=od; book(a,'intx',od); if(a.id==='P') expAdd('interest',od); logm(`${a.id==='P'?'Personal account':coName(a)}: overdraft charge ${rp(od)}.`,'bad'); }
+    if(a.cash>0){ const gross=a.cash*savRate(h)/12, net=gross*(intTaxed(h)&&a.cash>7.5e6*cpi(h)/cpi(H2005)?0.8:1); a.cash+=net; book(a,'other',net); srcAdd(a,'int',net); bankPays(bankOf(a),gross); }
+    else if(a.cash<0){ const od=-a.cash*0.02; a.cash-=od; book(a,'intx',od); bankGets(bankOf(a),od); if(a.id==='P') expAdd('interest',od); logm(`${a.id==='P'?'Personal account':coName(a)}: overdraft charge ${rp(od)}.`,'bad'); }
   }
+  stateBankMonth(h);
   S.bench.bDep*=1+depRate(h,12)*0.8/12;
   billFees(); billOuts(); exchangeMonth();
   for(const c of S.C){
@@ -321,7 +322,7 @@ function dueLoans(a){
     const pay=l.pay, avail=a.cash;
     const interest=l.bal*l.r/12;
     if(avail>=pay){
-      a.cash-=pay;
+      a.cash-=pay; bankGets(lenderOf(l),interest);
       book(a,'intx',interest); if(a.id==='P') expAdd('interest',interest); l.bal=Math.max(0,l.bal-(pay-interest)); l.left--; l.miss=0;
       if(l.left<=0||l.bal<1){ a.loans.splice(a.loans.indexOf(l),1); logm(`${acctName(a.id)}: ${l.name} paid off.`,'good'); S.dirty=true; continue; }
     } else {
@@ -336,10 +337,10 @@ function dueLoans(a){
 function matureDeps(a){
   for(const d of [...a.deps]){
     if(S.h<d.mat) continue;
-    const net=d.amt*d.r*d.m/12*0.8;
-    a.cash+=net; book(a,'other',net); srcAdd(a,'int',net);
+    const gross=d.amt*d.r*d.m/12, net=gross*(intTaxed(S.h)?0.8:1);
+    a.cash+=net; bankPays(lenderOf(d),gross); book(a,'other',net); srcAdd(a,'int',net);
     if(d.aro){ d.r=depRate(S.h,d.m); d.mat=addMonths(S.h,d.m); logm(`${acctName(a.id)}: deposito rolled over (ARO) at ${pc(d.r)}; interest ${rp(net)} credited.`); }
-    else { a.cash+=d.amt; a.deps.splice(a.deps.indexOf(d),1); logm(`${acctName(a.id)}: deposito of ${rp(d.amt)} matured, ${rp(net)} interest after 20% final tax.`,'good'); }
+    else { a.cash+=d.amt; a.deps.splice(a.deps.indexOf(d),1); logm(`${acctName(a.id)}: deposito of ${rp(d.amt)} matured, ${rp(net)} interest${intTaxed(S.h)?' after 20% final tax':''}.`,'good'); }
     S.dirty=true;
   }
 }
@@ -361,16 +362,16 @@ function forcedLiquidation(a){
 
 /* ---------- market orders */
 function placeOrder(aid,sym,side,lots,lim){
-  if(!listed(sym,S.h)) return `${sym} (${STK[sym].n}) only lists on the exchange on ${fkey(STK[sym].ipo)}.`;
+  if(!listed(sym,S.h)){ const st=STK[sym]; return st.sus&&suspended(st,keyH(S.h))?`Trading in ${sym} is suspended until ${fkey(st.sus[1])}.`:`${sym} (${st.n}) only lists on the exchange on ${fkey(st.l||st.ipo)}.`; }
   if(!(lots>0)) return 'Enter a number of lots.';
   if(STK[sym]&&STK[sym].co){ const e=tbkPre(aid,sym,side); if(e) return e; }
   if(lim!=null){
     if(!(lim>0)) return 'Enter a limit price.';
-    lim=roundTick(lim);
+    lim=roundPx(lim,keyH(S.h));
     const hit=side==='buy'?quote(sym,S.h)<=lim:quote(sym,S.h)>=lim;
     if(isOpen(S.h)&&hit) return execOrder(aid,sym,side,lots);
     S.orders.push({id:nid('O'),a:aid,s:sym,side,lots,h:S.h,lim,exp:S.h+30*24});
-    logm(`${acctName(aid)}: limit order to ${side} ${lots} lot ${sym} at ${NF.format(lim)} or better, good for 30 days.`);
+    logm(`${acctName(aid)}: limit order to ${side} ${lots} lot ${sym} at ${pxF(lim)} or better, good for 30 days.`);
     return null;
   }
   if(isOpen(S.h)) return execOrder(aid,sym,side,lots);
@@ -386,14 +387,14 @@ function execOrder(aid,sym,side,lots,quiet){
     const fee=gross*0.0015, cost=gross+fee;
     if(a.cash<cost) return `Not enough in the account: need ${rp(cost)}, ${acctName(aid)} has ${rp(a.cash)}.`;
     a.cash-=cost; const hd=a.hold[sym]||(a.hold[sym]={sh:0,cost:0}); hd.sh+=sh; hd.cost+=cost;
-    if(!quiet) logm(`${acctName(aid)} bought ${lots} lot (${NF.format(sh)} shares) ${sym} at ${NF.format(px)}. Total ${rp(cost)} incl. fees.`);
+    if(!quiet) logm(`${acctName(aid)} bought ${lots} lot (${NF.format(sh)} shares) ${sym} at ${pxF(px)}. Total ${rp(cost)} incl. fees.`);
   } else {
     const hd=a.hold[sym]; let q=sh; if(!hd||hd.sh<=0) return `${acctName(aid)} holds no ${sym}.`;
     if(q>hd.sh) q=hd.sh;
     const g=q*px, fee=g*0.0015, tax=g*0.001, proceeds=g-fee-tax, basis=hd.cost*q/hd.sh, gain=proceeds-basis;
     a.cash+=proceeds; hd.sh-=q; hd.cost-=basis; if(hd.sh<=0) delete a.hold[sym];
     book(a,'other',gain); srcAdd(a,'gain',gain); if(a.id==='P') S.P.realized=(S.P.realized||0)+gain;
-    if(!quiet) logm(`${acctName(aid)} sold ${NF.format(q)} shares ${sym} at ${NF.format(px)}. Proceeds ${rp(proceeds)} after 0,1% final tax; ${gain>=0?'gain':'loss'} ${rp(Math.abs(gain))}.`, gain>=0?'good':'bad');
+    if(!quiet) logm(`${acctName(aid)} sold ${NF.format(q)} shares ${sym} at ${pxF(px)}. Proceeds ${rp(proceeds)} after 0,1% final tax; ${gain>=0?'gain':'loss'} ${rp(Math.abs(gain))}.`, gain>=0?'good':'bad');
   }
   S.dirty=true; return null;
 }
@@ -401,7 +402,7 @@ function runOrders(){
   const os=S.orders, n0=os.length; S.orders=[];
   for(const o of os){
     if(o.lim){ const q=quote(o.s,S.h), hit=o.side==='buy'?q<=o.lim:q>=o.lim;
-      if(!hit){ if(S.h>=o.exp) logm(`${acctName(o.a)}: limit order to ${o.side} ${o.lots} lot ${o.s} at ${NF.format(o.lim)} expired unfilled.`); else S.orders.push(o); continue; } }
+      if(!hit){ if(S.h>=o.exp) logm(`${acctName(o.a)}: limit order to ${o.side} ${o.lots} lot ${o.s} at ${pxF(o.lim)} expired unfilled.`); else S.orders.push(o); continue; } }
     const err=execOrder(o.a,o.s,o.side,o.lots); if(err) logm(`Queued order failed: ${err}`,'bad');
   }
   if(S.orders.length!==n0) S.dirty=true;
@@ -539,7 +540,7 @@ function loanLimit(a,prod){
   if(prod==='KUR'){ const t=kurTerms(S.h); if(!t) return 0; const kd=a.loans.filter(l=>l.prod==='KUR').reduce((s,l)=>s+l.bal,0); return Math.max(0,Math.min(t.kecilMax-kd, 0.6*unitBook(a)+6*avgRev3(a)+20e6)); }
   return 0;
 }
-function loanRate(prod,amt,a){ if(prod==='KTA') return ktaRate(S.h); const disc=a&&a.id!=='P'?0.015*fnScore(a,'fin')/100:0; if(prod==='KMK') return kmkRate(S.h)-disc; const t=kurTerms(S.h); return (amt<=t.mikroMax?t.mikroRate:t.kecilRate)-disc; }
+function loanRate(prod,amt,a){ const sb=a&&bankOf(a)?SB_DISC:0; if(prod==='KTA') return ktaRate(S.h)-sb; const disc=sb+(a&&a.id!=='P'?0.015*fnScore(a,'fin')/100:0); if(prod==='KMK') return kmkRate(S.h)-disc; const t=kurTerms(S.h); return (amt<=t.mikroMax?t.mikroRate:t.kecilRate)-disc; }
 function loanCheck(a,prod,amt){
   if(kol(a)>=3) return `Rejected: credit status is ${KOL[kol(a)]}. Clear arrears first.`;
   if(prod==='KUR'){
@@ -550,6 +551,7 @@ function loanCheck(a,prod,amt){
   }
   if(prod==='KMK'){ if(!a.units.length) return 'Working-capital credit needs an operating business.'; if(S.h-a.founded<90*24) return 'Banks want at least 3 months of operating history for KMK.'; }
   const lim=loanLimit(a,prod); if(amt>lim) return `Above your limit of ${rp(lim)}.`;
+  const sb=bankOf(a); if(sb&&amt>bmpkRoom(sb,a)) return `Above the legal lending limit of ${coName(sb)}: ${pc(bmpkPct(S.h),0)} of the bank's capital per borrower, ${rp(bmpkRoom(sb,a))} still free.`;
   return null;
 }
 function takeLoan(aid,prod,amt,n){
@@ -557,8 +559,8 @@ function takeLoan(aid,prod,amt,n){
   const err=loanCheck(a,prod,amt); if(err) return err;
   const r=loanRate(prod,amt,a), pay=annuity(amt,r,n);
   const nm={KTA:'KTA personal loan',KMK:'Kredit Modal Kerja',KUR:amt<=kurTerms(S.h)?.mikroMax?'KUR Mikro':'KUR Kecil'}[prod];
-  const prov=amt*0.01; a.cash+=amt-prov; book(a,'intx',prov);
-  a.loans.push({id:nid('L'),name:nm,prod,P:amt,bal:amt,r,n,left:n,pay,due:addMonths(S.h,1),miss:0});
+  const prov=amt*0.01; a.cash+=amt-prov; book(a,'intx',prov); bankGets(bankOf(a),prov);
+  a.loans.push({id:nid('L'),name:nm,prod,P:amt,bal:amt,r,n,left:n,pay,due:addMonths(S.h,1),miss:0,bk:bankId(a)});
   logm(`${acctName(aid)} took a ${nm} of ${rp(amt)} at ${pc(r)} for ${n} months. Instalment ${rp(pay)}/month (1% provision fee).`);
   return null;
 }
