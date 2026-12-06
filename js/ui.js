@@ -152,13 +152,11 @@ function vBiz(){
       <div class="row"><span class="k"><b>Persero</b> · ${esc(FORM_BLURB.PT)}</span></div>
     </div>
     <div><button class="btn pri" data-act="found">Found a state company</button></div></div></section>`;
-  if(!S.sel.co||!acct(S.sel.co)) S.sel.co=orderedCos()[0].c.id;
-  const c=acct(S.sel.co);
+  if(S.sel.co!=='PORT'&&!acct(S.sel.co)) S.sel.co='PORT';
+  const c=S.sel.co==='PORT'?null:acct(S.sel.co);
   return `<div class="split">
-    <aside class="panel"><div class="panel-h"><h3>Your group</h3><button class="btn pri sm" data-act="found">Found</button></div>
-      <div class="panel-b"><div class="co-list">${visibleCos(c.id).map(({c:x,depth,kids,open})=>`<div style="display:flex;align-items:stretch">${kids?`<button class="btn ghost sm" data-act="fold" data-id="${x.id}" aria-expanded="${open}" title="${open?'Hide':'Show'} ${kids} subsidiar${kids>1?'ies':'y'}" style="margin-left:${depth*16}px;padding:0 6px;min-width:26px">${open?'▾':'▸'}</button>`:`<span style="display:inline-block;width:${26+depth*16}px;flex:none"></span>`}<button class="co-item" data-act="openco" data-id="${x.id}" aria-current="${x.id===c.id}" style="flex:1;min-width:0;padding-left:8px"><span class="nm">${esc(coName(x))}${kids&&!open?` <span class="muted" style="font-size:.75rem">+${kids}</span>`:''}</span><span class="sub">${L(()=>'equity '+rp(equity(x)))}</span></button></div>`).join('')}</div>
-      <div class="btns" style="margin-top:8px"><button class="btn ghost sm" data-act="foldall" data-v="1">Expand all</button><button class="btn ghost sm" data-act="foldall" data-v="0">Collapse all</button></div></div></aside>
-    <div style="display:flex;flex-direction:column;gap:20px;min-width:0">${coDetail(c)}</div>
+    ${sidebar(S.sel.co)}
+    <div style="display:flex;flex-direction:column;gap:20px;min-width:0">${c?coDetail(c):portfolioView()}</div>
   </div>`;
 }
 function coDetail(c){
