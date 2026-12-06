@@ -18,6 +18,10 @@ function turnover12(c){ const hs=(c.hist||[]).slice(-12); if(!hs.length) return 
 function sizeOf(assets,turn,h){ const R=sizeRules(h), la=R.A.findIndex(x=>assets<=x), lt=R.T.findIndex(x=>turn<=x); return Math.max(la<0?3:la, lt<0?3:lt); }
 const levelOf=c=>sizeOf(Math.max(0,equity(c)),turnover12(c),S.h);
 const SZ=c=>LEVELS[c.level||0];
+/* Smallest board expected for the size class: half the maximum, rounded up. Only a regular PT has commissioners. */
+function boardShort(c){ const Z=SZ(c), n=r=>(c.board||[]).filter(b=>b.role===r).length;
+  const mD=Math.ceil(Z.dirs/2), mK=c.form==='PT'?Math.ceil(Z.koms/2):0, d=n('dir'), k=n('kom');
+  return d<mD||k<mK?{Z,d,k,mD,mK}:null; }
 function nextLevelText(c){ const lv=c.level||0; if(lv>=3) return ''; const R=sizeRules(S.h);
   return `Usaha ${LEVELS[lv+1].n} needs turnover above ${rp(R.T[lv])} a year or net assets above ${rp(R.A[lv])} (${R.law}); ${coName(c)} has ${rp(turnover12(c))} and ${rp(Math.max(0,equity(c)))}.`; }
 function unlockText(n){ const Z=LEVELS[n], nj=Object.keys(JOBS).filter(j=>JOBS[j].lv===n).length; return `It can now run up to ${DEPT_MAX[n]} teams, each led by a ${HEADT[n].t}, ${Z.dirs} directors${Z.divs?` and ${Z.divs} regional division${Z.divs>1?'s':''}`:''}; ${nj} new job${nj===1?' comes':'s come'} up, and better-qualified people apply.`; }

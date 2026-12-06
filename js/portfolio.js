@@ -18,6 +18,8 @@ function attention(c){
   if(kol(c)>=3) out.push({lvl:'bad',t:`Loan arrears: ${KOL[kol(c)]}`,act:['opencotab','money','Open']});
   if(c.form==='DP'&&(c.ratio??1)<0.9) out.push({lvl:'warn',t:`Pension fund only ${pc(c.ratio,0)} funded`,act:['openco','','Open']});
   const h3=c.hist.slice(-3); if(h3.length===3&&h3.every(x=>x.net<0)) out.push({lvl:'warn',t:'Losses three months running',act:['openco','','Open']});
+  const bs=boardShort(c); if(bs){ const a=[]; if(bs.d<bs.mD) a.push(`${bs.d} of ${bs.mD} directors`); if(bs.k<bs.mK) a.push(`${bs.k} of ${bs.mK} commissioners`);
+    out.push({lvl:'warn',t:`Board too small for a Usaha ${bs.Z.n}: ${a.join(', ')}`,act:['opencotab','org','Appoint']}); }
   const idle=c.units.filter(u=>u.wait).length; if(idle) out.push({lvl:'warn',t:`${idle} unit${idle>1?'s':''} idle, waiting for cash`,act:['openco','','Open']});
   return out;
 }
