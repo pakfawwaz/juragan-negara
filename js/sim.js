@@ -413,7 +413,7 @@ function endGame(why){ S.over=true; S.overWhy=why; S.paused=true; S.final=finalE
 /* ============================================================
    PLAYER ACTIONS
    ============================================================ */
-const momName=id=>{ const i=parseInt(String(id).slice(1))||1; return (i%3?'Drs. ':'Mr. ')+FIRST[(i*7+3)%FIRST.length]+' '+LAST[(i*3+5)%LAST.length]; };
+const momName=id=>{ const i=parseInt(String(id).slice(1))||1; return (i%3?'Drs. ':'Mr. ')+(N=>N.first[(i*7+3)%N.first.length]+' '+N.last[(i*3+5)%N.last.length])(eraNames()); };
 function pickBoard(tmp,key,role){
   if(key==='P') return {who:'P',role,src:'self',skill:0,integ:100,sal:0,mkt:0,since:S.h};
   if(key==='MOM') return {who:'X',role,src:'fam',name:momName(tmp.id),bg:'A senior official of the finance ministry, sitting ex officio',skill:40,integ:90,sal:0,mkt:0,since:S.h};

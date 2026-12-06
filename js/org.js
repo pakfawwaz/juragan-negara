@@ -35,6 +35,33 @@ const FN_EFF={fin:'catches fraud and lowers loan rates',ops:'cuts leakage and mo
 const TIER={dir:{n:'director',m:6,fee:2,adj:0},kom:{n:'commissioner',m:2.5,fee:2,adj:0},vp:{n:'VP',m:5,fee:2,adj:0},mgr:{n:'manager',m:2.5,fee:2,adj:-4},staff:{n:'head-office staff member',m:1.3,fee:0.5,adj:-10},divhead:{n:'regional division head',m:3,fee:2,adj:-2}};
 const TIERCODE={dir:3,kom:7,vp:11,mgr:13,staff:17,divhead:19};
 const TW={dir:1,vp:0.9,mgr:0.75,staff:0.5};
+/* Candidate backgrounds by era (Guided Democracy, New Order, Reformasi), role and size class. */
+const BGS_OLD={
+  dir:[['Former clerk at a Dutch trading house','Ex-koperasi manager','Local bookkeeper','Former teller at a Dutch bank','Retired pamong praja official','Ten years in a pribumi trading firm'],
+       ['Former assistant at a Dutch estate','Ex-clerk at a BNI branch','Former mandor besar at a factory','Bookkeeper trained in a Dutch firm','Graduate of an Akademi Ekonomi','Former Benteng-programme importer'],
+       ['Former administrateur of a Dutch estate','Ex-branch head at Bank Negara Indonesia','Graduate of the UI economics faculty','Army officer seconded under martial law','Ex-official of the Department of Trade','Engineer trained at Bandung (ITB)'],
+       ['Former Indonesian deputy of a Dutch firm','Ex-head of a Djawatan','Economist trained in the Netherlands','Army colonel seconded to a nationalised firm','Former Bank Indonesia director','Engineer trained at Delft']],
+  kom:[['Local pamong praja official','Respected local trader','Retired school headmaster','Local party figure','Retired police officer','Local ulama or church elder'],
+       ['Department official, ex officio','Retired bank official','Officer from the regional army command','Lecturer at a local university','Retired residency official','Officer of the chamber of trade'],
+       ['Senior official of the Department of Finance','Bank Indonesia official','Professor of economics','Officer from the territorial command','Former Resident','Former member of the DPR'],
+       ['Former minister','Senior army general','Former ambassador','Bank Indonesia director','Senior professor, UI economics faculty','Member of the Dewan Pertimbangan Agung']],
+  staff:[['Sekolah Rakyat graduate','SMP graduate','Former shop clerk','Typist from a Dutch office','Former koperasi clerk','Ex-office boy at an estate'],
+         ['SMA graduate','SMEA (commerce school) graduate','Former clerk at a Dutch firm','Two years as a department clerk','Bookkeeping diploma (Bond A)','Former bank clerk'],
+         ['Sarjana muda in economics','Bookkeeping diploma (Bond B)','Former clerk at a Dutch bank','Akademi graduate','Dutch-speaking HBS graduate','Ex-department staff'],
+         ['Doctorandus, UI economics faculty','HBS graduate with Dutch office experience','Graduate of the Akademi Keuangan','Overseas scholarship graduate','Former Bank Indonesia trainee','ITB graduate']]};
+const BGS_ORBA={
+  dir:[['Former shop supervisor','Ex-KUD manager','Local bookkeeper','Former bank teller','Retired civil servant','Ten years in the family trade'],
+       ['BRI village unit officer','Former distributor sales head','Former PNP estate assistant','Accounting graduate, state university','Retired army captain (kekaryaan)','Local business consultant'],
+       ['Ex-branch manager at a state bank','Former PTP estate manager','Manager at a foreign accounting firm','Former Pertamina division head','Former BUMN division head','Retired colonel (kekaryaan)'],
+       ['Partner at an international accounting firm','Ex-finance director of a PMA joint venture','US-trained economist','Former BUMN director','Retired general (kekaryaan)','Former Bappenas official']],
+  kom:[['Retired school principal','Retired civil servant','Respected local trader','Retired village head','Retired police officer','Local Golkar figure'],
+       ['Retired bank branch manager','Local public accountant','Retired regional official','Kadin (chamber of commerce) officer','University lecturer','Retired tax office head'],
+       ['Retired state bank director','Independent public accountant','Economics professor','Director-general of the ministry, ex officio','Former Bapepam official','Retired provincial secretary'],
+       ['Retired minister','Former BUMN president director','Retired Bank Indonesia director','Retired general','Senior law firm partner','Former ambassador']],
+  staff:[['SMA graduate','SMEA graduate','Former shop cashier','Typing course graduate','Two years as an admin clerk','Former KUD clerk'],
+         ['Bookkeeping diploma (Bond A/B)','Sarjana muda, local university','Former bank teller','Two years at a distributor','Former admin at a PTP estate','D3 graduate'],
+         ['Doctorandus, state university','Junior at a foreign accounting firm','Bank management trainee','Former Astra staff','English-speaking graduate','Ex-BUMN staff'],
+         ['Cum laude graduate, UI, ITB or UGM','Senior at an international accounting firm','Former multinational analyst','Overseas scholarship graduate','Bank officer development programme (ODP)','Former Pertamina analyst']]};
 const BGS={
   dir:[['Former shop supervisor','Ex-koperasi manager','Local bookkeeper','Former bank teller','Retired civil servant','Ten years in the family trade'],
        ['Regional bank branch officer','Former distributor sales head','Ex-minimarket area supervisor','Former plantation assistant manager','Accounting graduate, state university','Local business consultant'],
@@ -49,22 +76,25 @@ const BGS={
          ['S1 graduate, state university','Big Four junior associate','Management trainee at a bank','Former Astra staff','English-speaking S1 graduate','Ex-BUMN staff'],
          ['S1 cum laude, top state university','Ex-Big Four senior associate','Former multinational analyst','Overseas graduate','Ex-bank management trainee','Former consulting analyst']],
 };
-const bgList=(role,lv)=>(role==='kom'?BGS.kom:role==='staff'?BGS.staff:BGS.dir)[lv];
-function marketPay(c,role,skill,lv){ lv=lv??(c.level||0); const base=umr(c.reg||S.home,S.h), f=Math.pow(clamp((skill-40)/56,0,1),1.6); return Math.max(base,Math.round(base*TIER[role].m*(0.5+1.5*f)*(1+0.15*lv)/50000)*50000); }
-function famPay(c,role,x){ const base=umr(c.reg||S.home,S.h); return Math.max(role==='kom'?0:base,Math.round(base*TIER[role].m*0.3*(0.8+0.7*x)/50000)*50000); }
+const eraK=()=>{ const k=kNow(); return k<19660311?0:k<19980521?1:2; };
+const bgList=(role,lv)=>{ const B=[BGS_OLD,BGS_ORBA,BGS][eraK()], l=(role==='kom'?B.kom:role==='staff'?B.staff:B.dir)[lv]; return yearOf(S.h)<2013?l.map(x=>x.replace('OJK','Bapepam-LK')):l; };
+/* Pay is rounded to a step that fits the wage level of the day (Rp 5 in 1959, Rp 50.000 today). */
+function payRound(c,v){ const b=umr(c.reg||S.home,S.h)/40, e=Math.pow(10,Math.floor(Math.log10(Math.max(1e-3,b)))), st=b/e>=5?5*e:b/e>=2?2*e:e; return Math.round(v/st)*st; }
+function marketPay(c,role,skill,lv){ lv=lv??(c.level||0); const base=umr(c.reg||S.home,S.h), f=Math.pow(clamp((skill-40)/56,0,1),1.6); return Math.max(base,payRound(c,base*TIER[role].m*(0.5+1.5*f)*(1+0.15*lv))); }
+function famPay(c,role,x){ const base=umr(c.reg||S.home,S.h); return Math.max(role==='kom'?0:base,payRound(c,base*TIER[role].m*0.3*(0.8+0.7*x))); }
 function candidates(c,role){
   const d=dOf(S.h), mi=d.getUTCFullYear()*12+d.getUTCMonth(), n=parseInt(c.id.slice(1))||1, lv=c.level||0, T=LEVELS[lv].tal, tr=TIER[role];
   const r=mulberry((hash3(S.seed>>>0,n*31+TIERCODE[role],mi)*4294967296)|0);
   const y=yearOf(S.h), out=[];
   for(let i=0;i<6;i++){
-    const fam=i<3, key=`${mi}-${role}-${i}`, first=FIRST[Math.floor(r()*FIRST.length)];
+    const fam=i<3, key=`${mi}-${role}-${i}`, N=eraNames(), first=N.first[Math.floor(r()*N.first.length)];
     let o;
-    if(fam){ const rel=REL[Math.floor(r()*REL.length)], nm=rel[2][Math.floor(r()*rel[2].length)], skill=Math.round(clamp(45+gauss(r)*15+tr.adj*0.5,15,80)), integ=Math.round(clamp(78+gauss(r)*12,35,99));
-      o={key,src:'fam',name:`${rel[0]} ${nm}`,bg:rel[1],skill,integ,sal:famPay(c,role,r()),fee:0}; }
-    else { const last=LAST[Math.floor(r()*LAST.length)], skill=Math.round(clamp(T.m+tr.adj+gauss(r)*T.sd,40,T.cap+(role==='staff'?-8:0))), integ=Math.round(clamp(72+gauss(r)*15,30,99));
-      let bg=bgList(role,lv)[Math.floor(r()*6)]; if(y<2013) bg=bg.replace('OJK','Bapepam-LK');
+    if(fam){ const RL=REL[eraK()], rel=RL[Math.floor(r()*RL.length)], pool=rel[2]==='M'?N.male:N.first, nm=pool[Math.floor(r()*pool.length)], skill=Math.round(clamp(45+gauss(r)*15+tr.adj*0.5,15,80)), integ=Math.round(clamp(78+gauss(r)*12,35,99));
+      o={key,src:'fam',name:(rel[0]?rel[0]+' ':'')+nm,bg:rel[1],skill,integ,sal:famPay(c,role,r()),fee:0}; }
+    else { const last=N.last[Math.floor(r()*N.last.length)], skill=Math.round(clamp(T.m+tr.adj+gauss(r)*T.sd,40,T.cap+(role==='staff'?-8:0))), integ=Math.round(clamp(72+gauss(r)*15,30,99));
+      const bg=bgList(role,lv)[Math.floor(r()*6)];
       const sal=marketPay(c,role,skill,lv);
-      o={key,src:'pro',name:`${first} ${last}`,bg,skill,integ,sal,fee:Math.round(tr.fee*sal/50000)*50000}; }
+      o={key,src:'pro',name:`${first} ${last}`,bg,skill,integ,sal,fee:payRound(c,tr.fee*sal)}; }
     if(!(c.hired||[]).includes(key)) out.push(o);
   }
   return out;
@@ -251,7 +281,7 @@ const headTitle=(c,d)=>`${HEADT[c.level||0].t} ${d.name}`;
 const staffPay=c=>marketPay(c,'staff',LEVELS[c.level||0].tal.m-10);
 function autoHead(c,d,skillBonus){
   const lv=c.level||0, T=LEVELS[lv].tal, tk=HEADT[lv].k, skill=Math.round(clamp(T.m+TIER[tk].adj+(skillBonus||0)+rg()*T.sd*0.7,40,T.cap));
-  const name=FIRST[Math.floor(rnd()*FIRST.length)]+' '+LAST[Math.floor(rnd()*LAST.length)], bg0=bgList(tk==='staff'?'staff':'dir',lv)[Math.floor(rnd()*6)], bg=yearOf(S.h)<2013?bg0.replace('OJK','Bapepam-LK'):bg0;
+  const N=eraNames(), name=N.first[Math.floor(rnd()*N.first.length)]+' '+N.last[Math.floor(rnd()*N.last.length)], bg0=bgList(tk==='staff'?'staff':'dir',lv)[Math.floor(rnd()*6)], bg=yearOf(S.h)<2013?bg0.replace('OJK','Bapepam-LK'):bg0;
   const sal=marketPay(c,tk,skill,lv);
   return {id:nid('B'),who:'X',src:'pro',tier:'dhead',hl:lv,name,bg,skill,integ:Math.round(clamp(74+rg()*12,35,99)),sal,mkt:sal,since:S.h};
 }
@@ -491,9 +521,9 @@ function hireModal(cid,role,divId){
       <div style="text-align:right"><div class="num">${rp(x.sal)} / mo</div><div class="meta">${x.fee?(role==='staff'?'Recruitment cost ':'Headhunter fee ')+rp(x.fee):'No fee'}</div><button class="btn sm pri" data-k="${x.key}" style="margin-top:6px">Hire</button></div></div>`; };
   const cs=candidates(c,role), fam=cs.filter(x=>x.src==='fam'), pro=cs.filter(x=>x.src==='pro');
   openModal(`Hire a ${what}${div?' · '+div.name:''} · ${coName(c)}`,`
-    <p class="note">New candidates each month. As a Usaha ${Z.n}, ${esc(coName(c))} attracts professionals up to about skill ${Z.tal.cap}${(c.level||0)<3?`; a bigger company draws stronger people`:''}. Family is cheap and usually loyal, but rarely trained.</p>
+    <p class="note">New candidates each month. As a Usaha ${Z.n}, ${esc(coName(c))} attracts professionals up to about skill ${Z.tal.cap}${(c.level||0)<3?`; a bigger company draws stronger people`:''}. Nominees are cheap and usually loyal, but rarely trained.</p>
     ${fnOpts?`<label class="f">${needFn?'Function':'Function on the board'}<select id="hm-fn">${fnOpts}</select></label>`:''}
-    <div class="eyebrow">From the family</div>${fam.map(card).join('')||'<p class="note">No relatives available this month.</p>'}
+    <div class="eyebrow">Nominees from the ministry and politics</div>${fam.map(card).join('')||'<p class="note">No nominees this month.</p>'}
     <div class="eyebrow">Professional hire</div>${pro.map(card).join('')||'<p class="note">No candidates left this month.</p>'}
     <p class="note">Company account: ${rp(c.cash)}</p>`,el=>{
     el.querySelectorAll('[data-k]').forEach(btn=>btn.onclick=()=>{ const x=cs.find(y=>y.key===btn.dataset.k), fn=el.querySelector('#hm-fn')?.value||'';

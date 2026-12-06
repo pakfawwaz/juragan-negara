@@ -45,7 +45,7 @@ function extPartners(reg){
 }
 
 /* ---------- Building companies by decree */
-function apptName(i){ const f=FIRST[(i*7+3)%FIRST.length], l=LAST[(i*5+1)%LAST.length]; return f+' '+l; }
+function apptName(i){ const N=eraNames(), f=N.first[(i*7+3)%N.first.length], l=N.last[(i*5+1)%N.last.length]; return f+' '+l; }
 function appointee(role,skill){ const i=S.nid; const pay=role==='dir'?umr('3171',S.h)*12:umr('3171',S.h)*4;
   return {id:nid('B'),who:'X',role,src:'pro',name:(role==='kom'?'Mr. ':'Ir. ')+apptName(i),bg:role==='dir'?'Appointed by the government on nationalisation':'A senior official sitting ex officio',skill:skill||Math.round(52+rnd()*16),integ:Math.round(55+rnd()*35),sal:rmoney(pay,1000),mkt:rmoney(pay,1000),since:S.h}; }
 function mkUnit(c,t,reg,lv,bookF){

@@ -295,7 +295,15 @@ function titleOf(c,b){
 const refBand=v=>v>=80?['Clean record','good']:v>=60?['Mixed references','acc']:['Doubtful references','bad'];
 const MALE=['Budi','Agus','Hendra','Andi','Wahyu','Yusuf','Joko','Teguh','Bambang','Irfan','Rudi','Dimas','Hasan','Made','Fajar','Yohanes'], FEM=['Siti','Dewi','Rina','Fitri','Ratna','Lestari','Maya','Sri','Nurul','Indah','Ayu','Putri','Sinta','Ketut'], FIRST=[...MALE,...FEM];
 const LAST=['Santoso','Wijaya','Hidayat','Siregar','Nasution','Saputra','Kusuma','Lubis','Pratama','Rahman','Simanjuntak','Wibowo','Gunawan','Halim','Tanjung','Sembiring','Pattiradjawane','Manurung','Harahap','Setiawan'];
-const REL=[['Purn.','A retired army officer',MALE],['Drs.','A career official from the technical department',FIRST],['','A party nominee',FIRST],['Ir.','An engineer from the old Dutch staff',FIRST],['','A ministry insider',FIRST],['','A palace favourite',FIRST]];
+// Names of the day: old spelling and older names before the 1970s, today's names after Reformasi.
+const MALE_OLD=['Soebroto','Soedjono','Hartono','Soemarno','Soetrisno','Abdul Kadir','Mohammad','Sjamsul','Darmawan','Ismail','Ruslan','Hasan','Made','Yohanes','Bambang','Djoko','Achmad','Oemar'], FEM_OLD=['Siti','Soekarti','Sri','Ratna','Kartini','Soemarni','Dewi','Ketut','Aminah','Roekmini'];
+const MALE_MID=['Budi','Agus','Hendra','Bambang','Joko','Teguh','Hasan','Made','Yohanes','Rudi','Sutrisno','Hartono','Ahmad','Darmawan','Ismail','Harun'], FEM_MID=['Siti','Dewi','Sri','Ratna','Lestari','Endang','Ketut','Yuni','Rini','Nurul','Kartika'];
+const LAST_OLD=['Santoso','Wijaya','Hidayat','Siregar','Nasution','Lubis','Simanjuntak','Wibowo','Halim','Tanjung','Sembiring','Pattiradjawane','Manurung','Harahap','Atmadja','Wirjono','Hadisoebroto','Notosoedirdjo','Poerbo','Tjokrosoedarmo'];
+function eraNames(){ const e=eraK(); return e===0?{male:MALE_OLD,first:[...MALE_OLD,...FEM_OLD],last:LAST_OLD}:e===1?{male:MALE_MID,first:[...MALE_MID,...FEM_MID],last:LAST_OLD.slice(0,16).concat(['Gunawan','Kusuma','Setiawan','Rahman'])}:{male:MALE,first:FIRST,last:LAST}; }
+const REL=[ // nominees by era: Guided Democracy, New Order, Reformasi
+  [['','An army officer seconded under martial law','M'],['Drs.','A career official from the technical department','F'],['','A party nominee (PNI, NU or PKI)','F'],['Ir.','An engineer from the old Dutch staff','M'],['','A ministry insider','F'],['','A palace favourite','F']],
+  [['Purn.','A retired army officer (kekaryaan)','M'],['Drs.','A career official from the technical department','F'],['','A Golkar nominee','F'],['Ir.','An engineer from the ministry','F'],['','A ministry insider','F'],['','Close to Cendana','F']],
+  [['Purn.','A retired army or police officer','M'],['Dr.','A career official from the ministry','F'],['','A party nominee','F'],['','A former campaign team member','F'],['','A ministry insider','F'],['','A friend of the minister','F']]];
 function defaultBoard(c){
   const b=[{id:nid('B'),who:'P',role:'dir',src:'self',skill:0,integ:100,sal:0,since:S.h}];
   if(c.form==='PT') b.push({id:nid('B'),who:'X',role:'kom',src:'fam',name:momName(c.id),bg:'A senior official of the finance ministry, sitting ex officio',skill:40,integ:90,sal:0,mkt:0,since:S.h});
