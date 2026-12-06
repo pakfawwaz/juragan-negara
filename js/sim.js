@@ -29,7 +29,7 @@ function newGame(o){
 function migrate(){
   S.news=NEWS.filter(n=>n[0]<=keyH(S.h)).length; // the news list grew and was sorted: re-find our place by date
   if(S.life){ delete S.life; if(S.tab==='life') S.tab='home'; }
-  S.stat=S.stat||{div:0,tax:0,pmn:0,out:0,pso:0}; S.pmn=S.pmn||[]; if(S.histI==null) S.histI=HIST.filter(e=>e[0]<=keyH(S.h)).length;
+  S.stat=S.stat||{div:0,tax:0,pmn:0,out:0,pso:0}; S.pmn=S.pmn||[]; S.histI=HIST.filter(e=>e[0]<=keyH(S.h)).length; seedMissing(); // the event list may have grown: re-find our place by date
   for(const a of [S.P,...S.C]){ if(a.sav) a.cash+=a.sav; delete a.sav; a.bonds=a.bonds||[]; }
   const mapR=r=>REG[r]?r:(OLD_REG[r]||'3171'); S.home=mapR(S.home||'3171');
   S.sel.regf=S.sel.regf||{p:'',b:''}; S.sel.rep=S.sel.rep||{e:'P',per:'Q',i:0}; S.P.hist=S.P.hist||[];
@@ -143,6 +143,7 @@ function monthClose(y,m){
   const pd=new Date(Date.UTC(y,m,1)-864e5), py=pd.getUTCFullYear(), pm=pd.getUTCMonth();
   const h=S.h;
   // A state company left in overdraft for two years is restructured by the minister of finance: the overdraft becomes state capital (PMN non-tunai).
+  if(typeof dapenMonth==='function') dapenMonth(S.h);
   for(const c of S.C){ if(c.form==='UD'||c.parent!=='P'||c.tbk){ c.negM=0; continue; } c.negM=c.cash<0?(c.negM||0)+1:0;
     if(c.negM>=24){ const need=-c.cash; c.cash=0; c.paidIn+=need; S.stat.pmn+=need; c.negM=0; c.board.forEach(b=>{ if(b.who==='X'&&b.role==='dir') b.integ=Math.max(20,b.integ-10); });
       logm(`${coName(c)} has been in overdraft for two years. The minister of finance converts its ${rp(need)} shortfall into state capital (PMN non-tunai) and the BPK opens an audit. This counts fully against you.`,'bad'); toast('Forced restructuring',coName(c)); } }
@@ -219,7 +220,7 @@ function migrateOrg(c){ c.depts=c.depts||[]; if(!(c.org||[]).length){ delete c.o
 // Compliance risks. What can go wrong, how often and what it costs depend on the company's actual
 // workforce and how hazardous its businesses are, not on its paper size. Statutory fines are the
 // nominal amounts in the law of the day; most of the real cost is the back payment or the fix.
-const HAZ={batubara:1,minyak:1,gas:1,tangkap:1,timah:1,nikel:1,emas:1,baja:1,aluminium:0.9,bbm:0.8,pupuk:0.8,listrik:0.7,semen:0.7,kapal:0.7,konstruksi:0.7,pelayaran:0.6,pelabuhan:0.6,penerbangan:0.6,kereta:0.6,gaskota:0.6,pesawat:0.6,hutan:0.5,tebu:0.5,sawit:0.4,karet:0.3,teh:0.3,tembakau:0.3,garam:0.3};
+const HAZ={batubara:1,minyak:1,gas:1,tangkap:1,timah:1,nikel:1,emas:1,baja:1,aluminium:0.9,bbm:0.8,pupuk:0.8,listrik:0.7,semen:0.7,kapal:0.7,konstruksi:0.7,pelayaran:0.6,pelabuhan:0.6,penerbangan:0.6,kereta:0.6,bis:0.5,gaskota:0.6,pesawat:0.6,hutan:0.5,tebu:0.5,sawit:0.4,karet:0.3,teh:0.3,tembakau:0.3,garam:0.3};
 const hazOf=t=>HAZ[t]??(BIZ[t]&&BIZ[t].kind==='cycle'?0.2:0.05); // farms 0.2; shops, eateries, services 0.05
 function workforce(c){ return c.units.reduce((n,u)=>n+u.w,0)+(c.depts||[]).reduce((n,d)=>n+d.staff+(d.head?1:0),0); }
 function corpRisks(c,h){
@@ -263,7 +264,7 @@ function yearClose(y){
     let taxable=c.ytd.tn;
     if(c.ytd.mfee>0.05*c.ytd.rev&&c.form!=='UD'){ const ex=c.ytd.mfee-0.05*c.ytd.rev; taxable+=ex; logm(`${coName(c)}: the tax office treats ${rp(ex)} of management fees above 5% of revenue as non-deductible for ${y} (koreksi fiskal).`,'bad'); }
     let tax=0;
-    if(taxable>0) tax = c.form==='UD' ? 0 : cit(y,taxable,c.ytd.rev);
+    if(taxable>0) tax = (c.form==='UD'||c.form==='DP') ? 0 : cit(y,taxable,c.ytd.rev);
     if(tax>0&&c.form!=='UD'){ const q=jobQ(c,'tax'); if(rnd()<0.6*(1-q)){ const pen=Math.round(tax*0.1*(1-q)); tax+=pen; logm(`${coName(c)}: the ${y} tax return had errors. Administrative penalty ${rp(pen)} (sanksi administrasi). A team handling tax filing prevents this.`,'bad'); } }
     if((c.level||0)>=3&&c.units.some(u=>RESOURCE.includes(u.t))){ const q=jobQ(c,'csr'); if(q<0.5){ const fine=Math.round(50e6*cpi(S.h)*(1-q)); c.cash-=fine; book(c,'fine',fine); logm(`${coName(c)}: no adequate CSR programme for ${y} although it works with natural resources (UU 40/2007 Art. 74, PP 47/2012). Sanction ${rp(fine)}.`,'bad'); } }
     tax=tbkTaxCut(c,y,tax);
@@ -428,7 +429,7 @@ function foundCompany(o){
   const law=lawPT(h), isPT=o.form==='PT'||o.form==='PTP', short=o.form==='PTP'?'PT Perorangan':FORMS[o.form].short;
   if(o.form==='PTP' && h<H_PTP) return 'PT Perorangan only exists from February 2021 (PP 8/2021).';
   if((o.form==='UD'||o.form==='CV'||o.form==='PTP') && o.owner!=='P') return `A ${short} is owned directly by the state. A subsidiary of a state company must be a PT.`;
-  if(o.owner!=='P'){ const par=acct(o.owner); if(!par||par.form!=='PT') return 'Only a regular PT can be a parent company.'; }
+  if(o.owner!=='P'){ const par=acct(o.owner); if(!par||(par.form!=='PT'&&par.form!=='DP')) return 'Only a Persero or a pension fund can own a subsidiary.'; }
   const cap=+o.capital||0; if(cap<=0) return 'Enter the capital you put in.';
   let pct=0, partner=null;
   if(o.form==='CV'){ pct=0; partner=null; }
@@ -462,6 +463,7 @@ function foundCompany(o){
 }
 function addUnit(cid,t,reg){
   const c=acct(cid), b=BIZ[t], L=b.lv[0];
+  if(c.form==='DP') return 'A pension fund may not run a business itself (UU 11/1992). Found a PT under it and let that company do the work.';
   if(!allowed(t,reg)) return `${b.n} is not possible in ${REG[reg].n}. ${whyNot(t)}.`;
   { const g=bizGate(c,t); if(g) return g; }
   const cost=L.setup*cpi(S.h)*landAdj(reg);
@@ -477,6 +479,7 @@ function addUnit(cid,t,reg){
 function upgradeCost(u){ const b=BIZ[u.t]; if(u.lv>=b.lv.length-1) return null; return (b.lv[u.lv+1].setup-b.lv[u.lv].setup)*cpi(S.h)*landAdj(u.reg); }
 function companyOwners(c){ return Object.entries(c.own).filter(([,v])=>v>0).map(([k,v])=>({k,pct:v/c.shares})); }
 function distributable(c){
+  if(c.form==='DP') return 0;
   if(c.form==='UD') return Math.max(0,c.cash);
   if(c.form==='CV') return Math.max(0,Math.min(c.cash,c.retained));
   return Math.max(0,Math.min(c.cash,c.retained-(c.reserve||0)));

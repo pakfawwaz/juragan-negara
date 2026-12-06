@@ -23,7 +23,7 @@ function shell(){
   clearLive('s'); lvScope='s';
   app.innerHTML=`
   <header class="bar" id="bar"><div class="bar-in">
-    <div class="brand">Juragan Negara<small>${esc(S.name)} · ${esc(myTitle())}</small></div>
+    <div class="brand">Juragan Negara<small>${esc(S.name)} · ${L(()=>myTitle())}</small></div>
     <div class="clock">${L(()=>{const d=dOf(S.h);return HARI[d.getUTCDay()]+', '+d.getUTCDate()+' '+BULAN[d.getUTCMonth()]+' '+d.getUTCFullYear();},'b')}${L(()=>{const d=dOf(S.h);return String(d.getUTCHours()).padStart(2,'0')+':00 WIB · '+(isOpen(S.h)?'market open':'market closed');})}</div>
     <div class="speed" role="group" aria-label="Game speed">
       <button data-act="speed" data-v="0" aria-label="Pause">❚❚</button>
@@ -122,12 +122,20 @@ function vHome(){
 }
 function coTable(){
   if(!S.C.length) return '<p class="note">No companies.</p>';
-  const rows=orderedCos().map(({c,depth})=>{ const e=equity(c), last=c.hist[c.hist.length-1];
-    return `<tr class="click" data-act="openco" data-id="${c.id}"><td style="padding-left:${8+depth*18}px">${depth?'↳ ':''}<b>${esc(coName(c))}</b><div class="muted" style="font-size:.78rem">${esc(REG[c.reg].n)} · ${c.units.map(u=>BIZ[u.t].n).join(', ')||'no business units'}</div></td>
+  const rows=visibleCos().map(({c,depth,kids,open})=>{ const e=equity(c), last=c.hist[c.hist.length-1];
+    return `<tr class="click" data-act="openco" data-id="${c.id}"><td style="padding-left:${8+depth*18}px">${depth?'↳ ':''}<b>${esc(coName(c))}</b>${kids?` <button class="btn ghost sm" data-act="fold" data-id="${c.id}" style="padding:0 6px">${open?'▾ hide':'▸ '+kids} subsidiar${kids>1?'ies':'y'}</button>`:''}<div class="muted" style="font-size:.78rem">${esc(REG[c.reg].n)} · ${c.units.map(u=>BIZ[u.t].n).join(', ')||'no business units'}</div></td>
       <td class="n">${pc(ownPct(c,'P')+(c.parent!=='P'?0:0),1)}</td><td class="n">${rp(c.cash)}</td><td class="n">${rp(e)}</td><td class="n ${last?cls(last.net):''}">${last?rp(last.net):'—'}</td></tr>`; }).join('');
   return `<div class="tbl-wrap"><table><thead><tr><th>Company</th><th class="n">Your direct stake</th><th class="n">Cash</th><th class="n">Equity</th><th class="n">Last month net</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function orderedCos(){ const out=[]; const walk=(pid,depth)=>{ for(const c of S.C) if(c.parent===pid){ out.push({c,depth}); walk(c.id,depth+1); } }; walk('P',0); for(const c of S.C) if(!out.find(o=>o.c===c)) out.push({c,depth:0}); return out; }
+// Company tree with subsidiaries folded away unless their parent is opened (or the selected company sits inside).
+const kidsOf=id=>S.C.filter(x=>x.parent===id);
+function visibleCos(selId){
+  const open=S.sel.open||(S.sel.open={}), sel=selId&&acct(selId);
+  if(sel){ let p=sel.parent; const seen=new Set(); while(p&&p!=='P'&&!seen.has(p)){ seen.add(p); open[p]=true; const pc=acct(p); p=pc&&pc.parent; } }
+  return orderedCos().filter(({c})=>{ let p=c.parent; const seen=new Set(); while(p&&p!=='P'&&!seen.has(p)){ seen.add(p); if(!open[p]) return false; const pc=acct(p); p=pc&&pc.parent; } return true; })
+    .map(o=>{ const k=kidsOf(o.c.id).length; return {...o,kids:k,open:!!open[o.c.id]}; });
+}
 function ledger(n){
   const items=S.log.slice(0,n||S.log.length);
   if(!items.length) return '<p class="note">Nothing yet.</p>';
@@ -148,11 +156,13 @@ function vBiz(){
   const c=acct(S.sel.co);
   return `<div class="split">
     <aside class="panel"><div class="panel-h"><h3>Your group</h3><button class="btn pri sm" data-act="found">Found</button></div>
-      <div class="panel-b"><div class="co-list">${orderedCos().map(({c:x,depth})=>`<button class="co-item" data-act="openco" data-id="${x.id}" aria-current="${x.id===c.id}" style="padding-left:${10+depth*16}px"><span class="nm">${depth?'↳ ':''}${esc(coName(x))}</span><span class="sub">${L(()=>'equity '+rp(equity(x)))}</span></button>`).join('')}</div></div></aside>
+      <div class="panel-b"><div class="co-list">${visibleCos(c.id).map(({c:x,depth,kids,open})=>`<div style="display:flex;align-items:stretch">${kids?`<button class="btn ghost sm" data-act="fold" data-id="${x.id}" aria-expanded="${open}" title="${open?'Hide':'Show'} ${kids} subsidiar${kids>1?'ies':'y'}" style="margin-left:${depth*16}px;padding:0 6px;min-width:26px">${open?'▾':'▸'}</button>`:`<span style="display:inline-block;width:${26+depth*16}px;flex:none"></span>`}<button class="co-item" data-act="openco" data-id="${x.id}" aria-current="${x.id===c.id}" style="flex:1;min-width:0;padding-left:8px"><span class="nm">${esc(coName(x))}${kids&&!open?` <span class="muted" style="font-size:.75rem">+${kids}</span>`:''}</span><span class="sub">${L(()=>'equity '+rp(equity(x)))}</span></button></div>`).join('')}</div>
+      <div class="btns" style="margin-top:8px"><button class="btn ghost sm" data-act="foldall" data-v="1">Expand all</button><button class="btn ghost sm" data-act="foldall" data-v="0">Collapse all</button></div></div></aside>
     <div style="display:flex;flex-direction:column;gap:20px;min-width:0">${coDetail(c)}</div>
   </div>`;
 }
 function coDetail(c){
+  if(c.form==='DP') return dapenDetail(c);
   const owners=companyOwners(c);
   const isPT=c.form==='PT'||c.form==='PTP';
   return `
@@ -162,7 +172,7 @@ function coDetail(c){
     </div>
     <div class="panel-b"><div class="grid3">
       <div class="rows">
-        <div class="row"><span class="k">Kas Negara (allocation)</span>${L(()=>[rp(c.cash),c.cash<0?'down':''],'span','v')}</div>
+        <div class="row"><span class="k">Bank account</span>${L(()=>[rp(c.cash),c.cash<0?'down':''],'span','v')}</div>
         <div class="row"><span class="k">Deposito</span>${L(()=>rp(depSum(c)),'span','v')}</div>
         <div class="row"><span class="k">Shares held</span>${L(()=>rp(holdMV(c)),'span','v')}</div>
         <div class="row"><span class="k">Business assets (book)</span>${L(()=>rp(unitBook(c)),'span','v')}</div>
@@ -200,6 +210,7 @@ function coDetail(c){
         <button class="btn" data-act="inject" data-id="${c.id}">Inject</button>
       </div>`:''}
       ${c.own.P>0?pmnBlock(c):''}
+      ${dapenBlock(c)}
       ${c.form==='PT'&&c.own.P>0?`<div class="btns"><button class="btn sm" data-act="sellstake" data-id="${c.id}">Transfer the state's shares to a holding Persero</button><span class="note" style="align-self:center">The state holds ${pc(ownPct(c,'P'),1)} directly.</span></div>`:''}
       <label class="check"><input type="checkbox" id="umr-${c.id}" data-chg="autoumr" data-id="${c.id}" ${c.autoUMR?'checked':''}> Raise wages to the new UMR every January</label>
     </div></section>
@@ -405,7 +416,7 @@ function err(msg){ if(typeof msg==='string'&&msg){ alertBox(msg); return true; }
 
 function foundModal(parent){
   const h=S.h, law=lawPT(h);
-  const owners=[{id:'P'},...S.C.filter(c=>c.form==='PT')];
+  const owners=[{id:'P'},...S.C.filter(c=>c.form==='PT'||c.form==='DP')];
   const home=parent?acct(parent).reg:S.home;
   const st={form: parent?'PT':'CV', owner: parent||'P', reg:home, p:REG[home].prov, name:'', cap:null, pct:null, partner:'F', dir:'', kom:''};
   const draw=(el)=>{
@@ -541,7 +552,7 @@ function renderSetup(){
         <select id="su-home" style="max-width:420px">${PROVS.map(p=>`<optgroup label="${esc(p)}">${regsIn(p).filter(x=>regOpen(x,h0)).map(x=>`<option value="${x}" ${x===st.home?'selected':''}>${esc(REG[x].n)}</option>`).join('')}</optgroup>`).join('')}</select>
         <p class="note">${esc(r.n)}, ${esc(provOf(st.home,h0))} · ${TYPE_N[r.type]}. Companies far from the office are harder to supervise. Jakarta is where the ministries, the DPR and the head offices are.</p></div>
       <div style="display:flex;flex-direction:column;gap:8px"><div class="eyebrow">Treasury allocation for new state companies (Kas Negara)</div><div class="opt-row" role="group" aria-label="Treasury allocation">${caps.map(([v,t])=>`<button type="button" data-c="${v}" aria-pressed="${st.cap===v}"><b>${rp(base(v))}</b><span>${t} · ≈ ${rp(base(v)/k/DISP())} in 2005 money</span></button>`).join('')}</div></div>
-      <div class="callout">You start with about 18 nationalised companies: Perjan run inside the departments, Perusahaan Negara (later Perum) and a few PT. Their surpluses and dividends flow to the Kas Negara account; their taxes go to the state. When a company runs short of capital you cannot just top it up: a <b>PMN</b> (penyertaan modal negara) has to pass the minister of finance and the DPR first. History will reorganise the portfolio around you: PNs become Perum and Persero, PTT splits, Pertamina nearly goes under in 1975, hospitals become Perjan in 2000 and leave in 2005, Askes and Jamsostek become BPJS in 2014. At the end your value to the state is weighed against the starting portfolio kept at its real value.</div>
+      <div class="callout">You start with about twenty state companies, most of them nationalised: Perjan run inside the departments, Perusahaan Negara (later Perum) and a few PT. Their surpluses and dividends flow to the Kas Negara account; their taxes go to the state. When a company runs short of capital you cannot just top it up: a <b>PMN</b> (penyertaan modal negara) has to pass the minister of finance and the DPR first. History will reorganise the portfolio around you: PNs become Perum and Persero, PTT splits, Pertamina nearly goes under in 1975, hospitals become Perjan in 2000 and leave in 2005, Askes and Jamsostek become BPJS in 2014. At the end your value to the state is weighed against the starting portfolio kept at its real value.</div>
       <div class="btns"><button class="btn pri" id="su-go" style="padding:11px 22px;font-size:1rem">Take office on 2 January 1959</button></div>
       <p class="note">Before the redenomination of 13 December 1965 amounts are shown and typed in old rupiah (Rp 1.000 lama = Rp 1 baru). The exchange opens on 10 August 1977. Macro series, prices, company forms and the historical events follow the record but are simplified for play.</p>
     </div>`;
@@ -564,6 +575,8 @@ const ACT={
   close:()=>closeModal(),
   newgame:()=>{ S=null; try{localStorage.removeItem(SAVE_KEY);}catch(e){} app.innerHTML=''; render(); },
   found:d=>foundModal(d.parent),
+  fold:d=>{ const o=S.sel.open||(S.sel.open={}); o[d.id]=!o[d.id]; if(!o[d.id]&&S.sel.co&&acct(S.sel.co)?.parent===d.id) S.sel.co=d.id; render(); },
+  foldall:d=>{ const o=S.sel.open={}; if(d.v==='1'){ for(const c of S.C) if(kidsOf(c.id).length) o[c.id]=true; } else if(S.sel.co&&acct(S.sel.co)){ let x=acct(S.sel.co); while(x.parent!=='P'&&acct(x.parent)) x=acct(x.parent); S.sel.co=x.id; } render(); },
   openco:d=>{ S.sel.co=d.id; S.tab='biz'; render(); },
   addunit:d=>unitModal(d.id),
   w:d=>{ const c=acct(d.id), u=c.units.find(x=>x.id===d.u), mx=Math.max(60,2*BIZ[u.t].lv[u.lv].staff); if(u.w<=0&&+d.v<0) return err('There are no workers left to let go.'); const n=Math.max(0,u.w+(+d.v)); if(n>mx) return err(`${mx} workers is the most this unit can use. Expand the unit or open another.`); u.w=n; render(); },
@@ -573,6 +586,10 @@ const ACT={
   setdir:d=>{ const c=acct(d.id); c.dir=Math.max(0,+document.getElementById('dir-'+c.id).value||0); logm(`${coName(c)} set your pay to ${rp(c.dir,true)} a month.`); render(); },
   dividend:d=>{ const c=acct(d.id); if(err(payDividend(c,+document.getElementById('div-'+c.id).value))) return; render(); },
   pmn:d=>{ const c=acct(d.id); if(err(pmnPropose(c,+document.getElementById('pmn-amt-'+c.id).value,document.getElementById('pmn-why-'+c.id).value))) return; render(); },
+  dpfound:d=>{ const c=acct(d.id); if(err(foundDapen(c,+document.getElementById('dpf-'+c.id).value))) return; render(); },
+  dprate:d=>{ const c=acct(d.id); c.rate=clamp((+document.getElementById('dpr-'+c.id).value||0)/100,0,0.25); logm(`${coName(c)}: the employer contribution is set to ${pc(c.rate,0)} of the payroll.`); render(); },
+  dpbank:d=>{ S.sel.acct=d.id; S.tab='bank'; render(); window.scrollTo({top:0}); },
+  captive:d=>{ const s=acct(d.id); s.captive=!s.captive; logm(s.captive?`${coName(s)} signs a supply contract with ${coName(acct(acct(s.parent).founder))}, the pension fund's founder.`:`${coName(s)}'s supply contract with the founder ends.`,s.captive?'':'good'); render(); },
   inject:d=>{ const c=acct(d.id); if(err(injectCapital(c,document.getElementById('injfrom-'+c.id).value,+document.getElementById('inj-'+c.id).value))) return; render(); },
   dissolve:d=>{ const c=acct(d.id); askConfirm(`Dissolve ${esc(coName(c))}? Business units sell at half book value, loans and taxes are settled, and what is left goes to the shareholders.`,'Dissolve',()=>{ if(err(dissolve(c))) return; render(); }); },
   hire:d=>hireModal(d.id,d.v,d.div),

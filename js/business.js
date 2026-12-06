@@ -24,6 +24,8 @@ const BIZ={
     lv:[{l:'Fuel depot',setup:50e9,staff:60,rev:0.8e9,opex:300e6},{l:'Terminal and 50 stations',setup:250e9,staff:300,rev:4.5e9,opex:1.5e9},{l:'Refinery and national network',setup:2.5e12,staff:2500,rev:40e9,opex:12e9}]},
   kereta:{n:'Kereta Api',kind:'retail',where:'rail',tier:1,depr:0.5,wage:1.2,open:[4,23],margin:0.3,pso:'kereta',blurb:'Railway lines in Java and Sumatra, from the state Staatsspoorwegen and the private Dutch lines seized in 1958. Economy fares are set by the government.',
     lv:[{l:'Branch line',setup:8e9,staff:60,rev:14e6,opex:20e6},{l:'Operating region (Daop)',setup:60e9,staff:400,rev:100e6,opex:150e6},{l:'Trunk lines and commuter rail',setup:300e9,staff:1500,rev:500e6,opex:600e6}]},
+  bis:{n:'Bus & Angkutan Umum',kind:'retail',where:'any',depr:0.6,wage:1.1,open:[5,22],margin:0.3,pso:'bis',fuel:true,trend:'gdp',blurb:'City and inter-city buses: PPD in Jakarta, from the Dutch BVM tram and bus company nationalised in 1954, and DAMRI, the motor transport service the Republic set up in 1946, which also runs pioneer routes in the outer islands. Fares are set by the government, so fuel price rises hurt.',
+    lv:[{l:'Bus depot',setup:2e9,staff:40,rev:3.5e6,opex:5e6},{l:'City network',setup:15e9,staff:250,rev:26e6,opex:38e6},{l:'Inter-city and pioneer network',setup:60e9,staff:900,rev:105e6,opex:145e6}]},
   pelayaran:{n:'Pelayaran',kind:'retail',where:'coast',tier:1,wage:1.3,open:[0,24],margin:0.3,fx:0.3,trend:'gdp',blurb:'Inter-island passenger and cargo ships. When the Dutch KPM left in 1958 PELNI and Djakarta Lloyd had to fill the gap.',
     lv:[{l:'Two inter-island ships',setup:15e9,staff:60,rev:25e6,opex:60e6},{l:'Regional fleet',setup:60e9,staff:220,rev:110e6,opex:200e6},{l:'National fleet',setup:250e9,staff:800,rev:480e6,opex:800e6}]},
   pelabuhan:{n:'Pelabuhan',kind:'retail',where:'coast',tier:1,depr:0.4,wage:1.3,open:[0,24],margin:0.45,trend:'gdp',blurb:'Port operations: berths, cranes, warehouses and pilotage. The Pelindo companies grew out of the colonial port authorities.',
@@ -168,7 +170,7 @@ function shockF(t,reg,h){
 }
 function seasonRetail(h){ const y=yearOf(h); if(!LEBK[y]) return 1; const L0=hK(LEBK[y]); if(h>=L0-30*24 && h<L0) return 1.22; if(h>=L0 && h<L0+4*24) return 0.55; return dOf(h).getUTCMonth()===11?1.05:1; }
 function staffF(u){ const req=BIZ[u.t].lv[u.lv].staff; if(u.w<=0) return 0; return u.w>=req?Math.min(1.08,1+0.03*(u.w-req)):u.w/req; }
-function moraleF(u,h){ const r=u.sal/uWage(u,h); return r<1?0.7+0.3*r:Math.min(1.1,1+0.2*(r-1)); }
+function moraleF(u,h){ const r=u.sal/uWage(u,h), m=r<1?0.7+0.3*r:Math.min(1.1,1+0.2*(r-1)); return u.pen?Math.min(1.15,m*1.05):m; } // a funded pension plan keeps staff loyal
 const SPEC_BONUS=1.25;
 const wStep=u=>Math.max(1,Math.round(BIZ[u.t].lv[u.lv].staff/10));
 const isSpec=(t,reg)=>REG[reg].spec.includes(t);
@@ -197,6 +199,7 @@ function tblAt(T,h){ return sparseAt(T,clamp(yfrac(h)-0.5,1958,2024)); }
 const TAR={
   listrik:{1958:0.8,1962:0.5,1965:0.25,1966:0.2,1968:0.6,1970:0.9,1974:0.75,1976:0.9,1980:0.85,1984:1.0,1997:1.0,1998:0.45,1999:0.55,2001:0.7,2003:0.9,2005:0.85,2008:0.7,2010:0.8,2013:0.9,2015:1.0,2017:1.0,2020:0.95,2022:0.85,2024:0.9},
   kereta:{1958:0.7,1962:0.45,1965:0.2,1968:0.5,1970:0.65,1980:0.65,1990:0.7,1998:0.45,2000:0.6,2010:0.65,2015:0.75,2020:0.6,2024:0.7},
+  bis:{1958:0.7,1962:0.45,1965:0.2,1968:0.55,1970:0.7,1980:0.7,1998:0.45,2000:0.65,2010:0.7,2024:0.7},
   pos:{1958:0.8,1965:0.3,1968:0.7,1970:0.9,1997:0.9,1998:0.6,2000:0.85,2024:0.9},
   bbm:{1958:0.7,1962:0.4,1965:0.15,1966:0.2,1968:0.6,1970:0.8,1974:0.6,1979:0.45,1980:0.5,1982:0.75,1986:1.1,1990:0.85,1997:0.8,1998:0.35,2000:0.5,2002:0.75,2005.7:0.5,2005.8:0.85,2008:0.55,2009:0.95,2012:0.55,2014:0.6,2015:1.0,2020:1.05,2021:0.85,2022.6:0.7,2022.7:0.85,2024:0.85},
   rs:{1958:0.75,2024:0.75},

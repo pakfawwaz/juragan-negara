@@ -80,6 +80,9 @@ const SEED=[
   {hid:'pln',name:'Listrik dan Gas',form:'CV',reg:'3171',units:[['listrik','3171',1],['listrik','3578',0],['gaskota','3171',0]]},
   {hid:'ka',name:'Kereta Api',form:'UD',reg:'3273',units:[['kereta','3273',1],['kereta','3578',0],['kereta','1271',0]]},
   {hid:'ptt',name:'Pos, Telegrap dan Telepon',form:'UD',reg:'3273',units:[['pos','3273',1],['pos','3578',0],['telekom','3171',0]]},
+  {hid:'btn',name:'Bank Tabungan Pos',form:'UD',reg:'3171',units:[['bank','3171',0]],cash:8},
+  {hid:'ppd',name:'Pengangkutan Djakarta',form:'CV',reg:'3171',units:[['bis','3171',1]]},
+  {hid:'damri',name:'DAMRI',form:'UD',reg:'3171',units:[['bis','3273',0],['bis','3578',0],['bis','1271',0]]},
   {hid:'pegadaian',name:'Pegadaian',form:'UD',reg:'3171',units:[['pegadaian','3171',1],['pegadaian','3578',0]]},
   {hid:'timah',name:'Tambang Timah Bangka',form:'UD',reg:'1901',units:[['timah','1901',0],['timah','1902',0]]},
   {hid:'hutan',name:'Kehutanan',form:'UD',reg:'3374',units:[['hutan','3316',0],['hutan','3522',0]]},
@@ -93,6 +96,8 @@ const SEED=[
   {hid:'honet',name:'Hotel dan Tourisme',form:'CV',reg:'3171',units:[['hotel','3171',0],['hotel','3273',0],['hotel','3578',0]]},
 ];
 function seedPortfolio(){ for(const o of SEED) mkCo(o); S.sel.co=S.C[0]?.id||null; }
+// Saves from early 1959 made before a company joined the starting list get it too.
+function seedMissing(){ if(keyH(S.h)>=19590301) return; for(const o of SEED) if(!byHid(o.hid)){ const c=mkCo(o); logm(`${coName(c)} is added to the starting portfolio.`,'news'); } }
 
 /* ---------- Historical changes to the portfolio */
 function hlog(msg){ logm(msg,'news'); toast('Sejarah BUMN',msg.length>140?msg.slice(0,137)+'…':msg); }
@@ -131,6 +136,8 @@ function bringIn(o,msg){ const c=mkCo(o); S.stat.pmn+=c.paidIn; hlog(`${msg} ${c
 // Losses are sized to the company in the game (frac of its assets), not to the historical dollar figure.
 const assetsOf=c=>Math.max(0,c.cash)+depSum(c)+unitBook(c);
 function hitLoss(hid,frac,msg){ const c=byHid(hid); if(!c) return; const amt=rmoney(frac*Math.max(assetsOf(c),1),1e3); c.cash-=amt; book(c,'loss',amt); hlog(`${msg} ${coName(c)} books a loss of ${rp(amt)}.`); }
+// One state company swallows another (by its history id).
+function absorb(intoHid,fromHid){ const A=byHid(intoHid), B=byHid(fromHid); if(!A||!B) return false; const r=mergeCos(A,B,{fee:0,label:'merger'}); if(r){ A.cash+=B.cash; B.cash=0; A.units.push(...B.units); B.units=[]; S.C.splice(S.C.indexOf(B),1); } if(S.sel.co===B.id) S.sel.co=A.id; return true; }
 const usdAmt=m=>m*1e6*usd(S.h);
 
 const HIST=[
@@ -163,7 +170,7 @@ const HIST=[
   [19950620,()=>{ rename('ptt','Pos Indonesia','PT','PP 5/1995: PT Pos Indonesia (Persero).'); }],
   [19960311,()=>{ rename('ppn','Perkebunan Nusantara III','PT','The estate companies are regrouped into the PTPNs.'); rename('ppnj','Perkebunan Nusantara XI','PT','The Java sugar estates become PTPN.'); }],
   [19980601,()=>{ rename('ka','Kereta Api Indonesia','PT','PP 19/1998: PT Kereta Api (Persero).'); }],
-  [19981002,()=>{ const c=byHid('bank'); if(!c) return; c.name='Bank Mandiri'; for(const r of ['3171','3578','1271']) mkUnit(c,'bank',r,1,0.3); hitLoss('bank',0.7,'Bank Bumi Daya, Bank Dagang Negara, Bank Exim and Bapindo merge into Bank Mandiri, carrying the bad loans of the 1998 crisis.'); }],
+  [19981002,()=>{ const c=byHid('bank'); if(!c) return; absorb('bank','bdn'); absorb('bank','bktn'); c.name='Bank Mandiri'; for(const r of ['3171','3578','1271']) mkUnit(c,'bank',r,1,0.3); hitLoss('bank',0.7,'Bank Bumi Daya, Bank Dagang Negara, Bank Exim and Bapindo merge into Bank Mandiri, carrying the bad loans of the 1998 crisis.'); }],
   [20001201,()=>{ for(const [hid,nm,reg] of [['rscm','RSUP Dr. Cipto Mangunkusumo','3171'],['rsf','RSUP Fatmawati','3174'],['rshs','RSUP Dr. Hasan Sadikin','3273'],['rsk','RSUP Dr. Kariadi','3374'],['rss','RSUP Dr. Sardjito','3404'],['rsws','RSUP Dr. Wahidin Sudirohusodo','7371']]) if(REG[reg]) mkCo({hid,name:nm,form:'UD',reg,units:[['rs',reg,reg==='3171'?2:1]],cash:2,bookF:0.7}); hlog('PP 116–125/2000: thirteen central hospitals become Perusahaan Jawatan (RS Perjan) under the state-enterprise portfolio.'); }],
   [20021215,()=>{ sellOff('indosat','STT of Singapore',c=>ownPct(c,'P')*(c.tbk?mcap(c):equity(c))*1.3*0.42,'Divestment: 41,94% of Indosat is sold to Singapore Technologies Telemedia, and the state keeps only a minority.'); }],
   [20030917,()=>{ rename('permina','Pertamina','PT','PP 31/2003: Pertamina becomes PT Pertamina (Persero).'); }],
@@ -174,7 +181,24 @@ const HIST=[
   [20131101,()=>{ bringIn({hid:'inalum',name:'Indonesia Asahan Aluminium',form:'PT',reg:'1219',units:[['aluminium','1219',0]],cash:3,bookF:0.8},'The Asahan contract with Japan\'s NAA consortium ends: the state buys its 58,9% for US$ 556,7 million.'); }],
   [20140101,()=>{ handOver('askes','UU 24/2011: PT Askes becomes BPJS Kesehatan, a public legal body answering to the president.'); handOver('astek','UU 24/2011: PT Jamsostek becomes BPJS Ketenagakerjaan.'); }],
   [20181221,()=>{ const c=byHid('inalum'); if(!c) return; mkUnit(c,'emas','9404',2,1); const amt=rmoney(1.2*c.units[c.units.length-1].book,1e3); c.loans.push({id:nid('L'),name:'Global bonds for Freeport',prod:'KMK',P:amt,bal:amt,r:0.06,n:120,left:120,pay:annuity(amt,0.06,120),due:addMonths(S.h,1),miss:0}); hlog(`Inalum buys 51,2% of PT Freeport Indonesia (Grasberg) for US$ 3,85 billion, raised with global bonds. ${coName(c)} adds a large gold and copper mine and the debt.`); }],
+  [19600301,()=>{ bringIn({hid:'bdn',name:'Bank Dagang Negara',form:'CV',reg:'3171',units:[['bank','3171',1],['bank','3578',0]],cash:8},'The Dutch Escomptobank is nationalised and becomes Bank Dagang Negara.'); }],
+  [19600302,()=>{ bringIn({hid:'bktn',name:'Bank Koperasi Tani dan Nelayan',form:'CV',reg:'3171',units:[['bank','3171',0],['bank','1271',0]],cash:8},'The Indonesian branches of the Nederlandsche Handel-Maatschappij (NHM) are nationalised as Bank Koperasi Tani dan Nelayan.'); }],
+  [19600401,()=>{ bringIn({hid:'jiwasraya',name:'Pertanggungan Djiwa Sedjahtera',form:'CV',reg:'3171',units:[['asuransi','3171',1],['asuransi','3578',0]],cash:6},'NILLMIJ, the oldest life insurer in the Indies (1859), is nationalised.'); }],
+  [19600402,()=>{ bringIn({hid:'bendasraya',name:'Asuransi Bendasraya',form:'CV',reg:'3171',units:[['asuransi','3171',0]],cash:6},'The seized Dutch general insurers are gathered into Asuransi Bendasraya.'); }],
+  [19600501,()=>{ bringIn({hid:'tjipta',name:'Tjipta Niaga',form:'CV',reg:'3171',units:[['dagang','3171',1],['dagang','3578',0]]},'The Dutch trading house Internatio, one of the "Big Five", becomes PN Tjipta Niaga.'); }],
+  [19600502,()=>{ bringIn({hid:'pantja',name:'Pantja Niaga',form:'CV',reg:'3171',units:[['dagang','3171',0],['dagang','3273',0]]},'Another of the seized "Big Five" trading houses becomes PN Pantja Niaga.'); }],
+  [19630101,()=>{ rename('btn','Bank Tabungan Negara',null,'The postal savings bank becomes Bank Tabungan Negara.'); }],
+  [19650301,()=>{ rename('jiwasraya','Asuransi Djiwasraya',null,'The nationalised life insurer becomes Asuransi Djiwasraya.'); }],
+  [19680601,()=>{ rename('bktn','Bank Ekspor Impor Indonesia',null,'Bank Koperasi Tani dan Nelayan becomes Bank Ekspor Impor Indonesia (Bank Exim).'); }],
+  [19730101,()=>{ rename('bendasraya','Asuransi Jasa Indonesia','PT','Bendasraya merges with Umum Internasional Underwriters into Asuransi Jasa Indonesia (Jasindo).'); }],
+  [19840101,()=>{ rename('damri','DAMRI','CV','DAMRI becomes a Perum.'); rename('ppd','Pengangkutan Penumpang Djakarta',null,'PPD becomes Perum PPD.'); }],
+  [19840701,()=>{ rename('jiwasraya','Asuransi Jiwasraya','PT','Jiwasraya becomes a Persero.'); }],
+  [19920102,()=>{ for(const [h,n] of [['btn','Bank Tabungan Negara'],['bdn','Bank Dagang Negara'],['bktn','Bank Ekspor Impor Indonesia']]) rename(h,n,'PT','UU 7/1992: the state banks become Persero.'); }],
+  [20030801,()=>{ const c=byHid('dharma'); if(!c) return; absorb('dharma','tjipta'); absorb('dharma','pantja'); rename('dharma','Perusahaan Perdagangan Indonesia','PT','Dharma Niaga, Tjipta Niaga and Pantja Niaga merge into PT Perusahaan Perdagangan Indonesia (PPI).'); }],
+  [20181010,()=>{ hitLoss('jiwasraya',1.3,'Jiwasraya cannot pay its maturing savings-plan policies: years of investments in illiquid "fried" stocks come to light.'); }],
 ];
+
+HIST.sort((a,b)=>a[0]-b[0]);
 
 /* ---------- PMN: state capital needs the minister of finance and the DPR */
 function pmnEra(h){ const k=keyH(h);
@@ -260,9 +284,78 @@ const scoreP=()=>nwP()+S.stat.tax+S.stat.out-S.stat.pmn;
 // The yardstick: the 1959 portfolio kept at its real value and earning 3% a year on top, roughly the economy's growth.
 const benchS=()=>bench().inf*Math.pow(1.03,Math.max(0,(S.h-S.start)/8766));
 
+/* ---------- Dana pensiun: the employer's pension fund and its "grey" companies
+   The fund belongs to the employees' benefits, not to the state: its assets and
+   the companies it owns sit outside the BUMN balance sheet and outside your score. */
+const dapenOf=c=>S.C.find(x=>x.form==='DP'&&x.founder===c.id);
+const wageBill=c=>c.units.reduce((s,u)=>s+u.w*u.sal,0)+(c.depts||[]).reduce((s,d)=>s+d.staff*(d.staffSal||0),0);
+function foundDapen(c,amt){
+  if(!c||c.form==='DP') return 'Choose a state company as founder.';
+  if(dapenOf(c)) return `${coName(c)} already has a pension fund.`;
+  if(!(amt>0)) return 'Enter the initial contribution.';
+  const fee=formFee('DP',S.h); if(c.cash<amt+fee) return `${coName(c)} needs ${rp(amt+fee)} (initial contribution plus ${rp(fee)} for the deed and approval) and holds ${rp(c.cash)}.`;
+  c.cash-=amt+fee; book(c,'wage',amt); book(c,'opex',fee);
+  const d=Object.assign(newAcct(),{id:nid('C'),name:c.name,form:'DP',reg:c.reg,parent:c.id,founder:c.id,own:{},shares:1,paidIn:amt,retained:0,dir:0,autoUMR:false,units:[],mon:blankPL(),ytd:blankPL(),hist:[],taxDue:0,prevTurnover:null,founded:S.h,cash:amt,liab:amt,rate:0.1});
+  d.board=[{...appointee('dir'),fn:'ceo',bg:'A former director of the founder, now running its pension fund'},appointee('kom')];
+  d.hired=[]; d.rups=RUPS_DEF(); d.depts=[]; d.divs=[]; d.pay=PAY_DEF(); d.mfees={};
+  S.C.push(d); updateLevel(d,true);
+  logm(`${coName(c)} founds ${coName(d)} with ${rp(amt)}. ${keyH(S.h)<19920420?'Until UU 11/1992 a pension fund is set up as a foundation with little supervision.':'Its rules are approved by the minister of finance under UU 11/1992.'} Each month the founder pays ${pc(d.rate,0)} of its payroll in.`,'good');
+  return null;
+}
+function dapenMonth(h){
+  const first=dOf(h).getUTCMonth()===0;
+  for(const d of S.C.filter(x=>x.form==='DP')){
+    const f=acct(d.founder), age=(h-d.founded)/8766;
+    d.liab*=1+depRate(h,12)/12;
+    const ratio=d.liab>0?equity(d)/d.liab:2; d.ratio=ratio;
+    if(f){
+      d.holiday=ratio>1.25;
+      const con=d.holiday?0:wageBill(f)*(d.rate??0.1);
+      if(con>0){ f.cash-=con; book(f,'wage',con); d.cash+=con; book(d,'rev',con); d.liab+=con; }
+      for(const u of f.units) u.pen=ratio>=0.9;
+      if(first&&age>=1&&ratio<0.9){ const top=(0.9*d.liab-equity(d))/5; if(top>0){ f.cash-=top; book(f,'wage',top); d.cash+=top; book(d,'rev',top); logm(`${coName(d)} is underfunded at ${pc(ratio,0)} of its liabilities. ${coName(f)} pays ${rp(top)} extra (iuran tambahan) under the actuary's five-year plan.`,'bad'); } }
+    }
+    const pay=d.liab*0.007*Math.min(1,age/10); if(pay>0){ d.cash-=pay; book(d,'opex',pay); d.liab-=pay; }
+    // Speculation in thin stocks when the board is weak.
+    const dir=d.board.find(b=>b.role==='dir'); if(holdMV(d)>0&&dir&&dir.integ<60&&rnd()<0.012){ const lost=holdMV(d)*0.35; for(const k in d.hold) d.hold[k].sh*=0.65; book(d,'loss',lost); logm(`${coName(d)}: an audit finds the fund bought illiquid "fried" shares through friendly brokers. ${rp(lost)} of value is gone.`,'bad'); toast('Pension fund scandal',coName(d)); }
+    // Supply contracts between the founder and the fund's companies.
+    for(const s of S.C){ if(!s.captive||!(s.own[d.id]>0)||!f) continue;
+      const v=0.03*avgRev3(f); if(!(v>0)) continue;
+      f.cash-=v; book(f,'opex',v); s.cash+=v*0.4; book(s,'rev',v); book(s,'cogs',v*0.6);
+      if(rnd()<0.006){ const back=Math.min(Math.max(0,s.cash),v*0.4*12); s.cash-=back; f.cash+=back; book(s,'fine',back); book(f,'other',back); s.captive=false; const dd=f.board.find(b=>b.role==='dir'&&b.who==='X'); if(dd) dd.integ=Math.max(15,dd.integ-15);
+        logm(`BPK audit: ${coName(f)} paid above market to ${coName(s)}, a company of its own pension fund. The contract is cancelled and ${rp(back)} is recovered; the board's record suffers.`,'bad'); toast('BPK finding',`${coName(f)} · ${coName(s)}`); }
+    }
+  }
+}
+function dapenBlock(c){
+  if(c.form==='DP') return '';
+  const d=dapenOf(c);
+  if(!d) return `<div class="callout"><b>Dana pensiun.</b> Most state companies set up a pension fund. It costs ${pc(0.1,0)} of the payroll a month, but staff with a funded pension work better, and the fund can own companies of its own that are not BUMN.</div>
+    <div class="fields"><label class="f">Initial contribution<input type="number" id="dpf-${c.id}" min="0" step="any" data-money></label><button class="btn" data-act="dpfound" data-id="${c.id}">Found a pension fund</button></div>`;
+  return `<div class="rows"><div class="row"><span class="k">Pension fund · <a href="#" data-act="openco" data-id="${d.id}">${esc(coName(d))}</a></span>${L(()=>[pc(d.ratio??1,0)+' funded',(d.ratio??1)<0.9?'down':'up'],'span','v')}</div></div>`;
+}
+function dapenDetail(d){
+  const f=acct(d.founder), subs=S.C.filter(s=>s.own[d.id]>0);
+  return `<section class="panel"><div class="panel-h"><div><h2>${esc(coName(d))}</h2><div class="note">${esc(FORMS.DP.n)} · founded ${fdate(d.founded)} by ${f?esc(coName(f)):'a company that no longer exists'}</div></div>
+    <div class="btns"><button class="btn sm" data-act="dpbank" data-id="${d.id}">Invest its money</button><button class="btn sm pri" data-act="found" data-parent="${d.id}">Found a company under it</button></div></div>
+    <div class="panel-b"><div class="grid2"><div class="rows">
+      <div class="row"><span class="k">Assets (cash, deposito, bonds, shares, companies)</span>${L(()=>rp(equity(d)),'span','v')}</div>
+      <div class="row"><span class="k">Pension liabilities (actuarial)</span>${L(()=>rp(d.liab),'span','v')}</div>
+      <div class="row total"><span class="k">Funded ratio</span>${L(()=>[pc(d.ratio??1,0),(d.ratio??1)<0.9?'down':'up'],'span','v')}</div>
+      <div class="row"><span class="k">Founder contribution</span>${L(()=>d.holiday?'paused, the fund is over 125% funded':pc(d.rate??0.1,0)+' of payroll','span','v')}</div>
+    </div><div>
+      <div class="fields"><label class="f">Contribution (% of payroll)<input type="number" id="dpr-${d.id}" min="0" max="25" value="${Math.round((d.rate??0.1)*100)}"></label><button class="btn" data-act="dprate" data-id="${d.id}">Set</button></div>
+      <p class="note">Below 90% funded the founder must pay extra each January; above 125% contributions pause. Contributions come out of ${f?esc(coName(f)):'the founder'}'s results and lower the state's value; what the fund earns stays with the employees. A fund with a weak board tends to gamble on thin stocks.</p>
+    </div></div></div></section>
+  <section class="panel"><div class="panel-h"><h3>Companies owned by the fund</h3><span class="eyebrow">Not BUMN · outside your score</span></div><div class="panel-b">
+    ${subs.length?`<div class="rows">${subs.map(s=>`<div class="row"><span class="k"><a href="#" data-act="openco" data-id="${s.id}">${esc(coName(s))}</a> · ${pc(ownPct(s,d.id),0)} · equity ${rp(equity(s))}</span><span class="v"><button class="btn sm ${s.captive?'bad':''}" data-act="captive" data-id="${s.id}">${s.captive?'End supply contract':'Supply contract with founder'}</button></span></div>`).join('')}</div>`:'<p class="note">None yet. A company owned by the fund is not a state enterprise: no PMN, no DPR, no BUMN rules.</p>'}
+    <p class="note">A supply contract sends 3% of the founder's revenue to the company each month at a 40% margin. It strengthens the fund, but it moves value out of the state company, and a BPK audit can cancel it and claw money back.</p>
+  </div></section>`;
+}
+
 /* ---------- Before the redenomination: money inputs are typed in old rupiah */
 (()=>{ const d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value'); if(!d||!d.get) return;
-  const money=el=>el.type==='number'&&(el.hasAttribute('data-money')||/^(fm-cap|div-|inj-|dep-amt|ln-amt|bd-amt|sal-|sd-cash|sp-cash|tk-buf|rp-amt|ip-v|ppl-|dir-|bs-|mf-f-|pmn-amt-)/.test(el.id));
+  const money=el=>el.type==='number'&&(el.hasAttribute('data-money')||/^(fm-cap|div-|inj-|dep-amt|ln-amt|bd-amt|sal-|sd-cash|sp-cash|tk-buf|rp-amt|ip-v|ppl-|dir-|bs-|mf-f-|pmn-amt-|dpf-)/.test(el.id));
   Object.defineProperty(HTMLInputElement.prototype,'value',{configurable:true,enumerable:d.enumerable,
     get(){ const v=d.get.call(this); if(v===''||!money(this)) return v; const m=DISP(); return m===1?v:String(+v/m); },
     set(x){ if(money(this)&&x!==''&&x!=null&&isFinite(+x)){ const m=DISP(); d.set.call(this,m===1?x:String(+x*m)); } else d.set.call(this,x); }});

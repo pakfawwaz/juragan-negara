@@ -207,7 +207,7 @@ const SECTORS={
   fish:{n:'Fisheries',t:['tangkap']},
   trade:{n:'Trading & food logistics',t:['dagang','bulog']},
   energy:{n:'Energy & utilities',t:['listrik','gaskota','bbm']},
-  transport:{n:'Transport & ports',t:['kereta','pelayaran','pelabuhan','penerbangan','tol']},
+  transport:{n:'Transport & ports',t:['kereta','bis','pelayaran','pelabuhan','penerbangan','tol']},
   telco:{n:'Post & telecommunications',t:['pos','telekom','seluler']},
   fin:{n:'Banking & insurance',t:['bank','asuransi','pegadaian']},
   works:{n:'Construction & housing',t:['konstruksi','perumahan']},

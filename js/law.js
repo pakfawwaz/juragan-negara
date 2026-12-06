@@ -19,6 +19,7 @@ function lawPT(h){
 const FORMS={
   UD:{get n(){ return kNow()<19690801?'Djawatan (department enterprise, IBW 1927)':'Perusahaan Jawatan (Perjan)'; }, get short(){ return kNow()<19690801?'Djawatan':'Perjan'; }, fee:0.5e6, legal:false},
   CV:{get n(){ return kNow()<19690801?'Perusahaan Negara (PN, UU 19 Prp/1960)':'Perusahaan Umum (Perum)'; }, get short(){ return kNow()<19690801?'PN':'Perum'; }, fee:3e6, legal:true},
+  DP:{get n(){ return kNow()<19920420?'Yayasan Dana Pensiun (a foundation set up by the employer)':'Dana Pensiun Pemberi Kerja (DPPK, UU 11/1992)'; }, get short(){ return kNow()<19920420?'Yayasan Dana Pensiun':'Dapen'; }, fee:1e6, legal:true},
   PT:{n:'Perusahaan Perseroan (PT Persero)', short:'PT', fee:8e6, legal:true},
   PTP:{n:'PT Perorangan', short:'PT', fee:0, legal:true},
 };
