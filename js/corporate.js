@@ -355,9 +355,20 @@ function mergeInfo(A,B){
   let sev=0; for(const b of B.board) if(b.who!=='P'&&b.src==='pro') sev+=2*b.sal;
   return {eqB,bv,iss,sev,fee:mergeFee(S.h)};
 }
+// State enterprises of any form are merged by government regulation (PP); two Persero also follow company law.
+function mergeLaw(A,B){
+  const k=keyH(S.h), st=k<19690801?'a PP under UU 19 Prp/1960':k<20030619?'a PP under UU 9/1969':'a PP under UU 19/2003 Art. 63 and PP 43/2005';
+  return A.form==='PT'&&B.form==='PT'?`${st}, following ${k<19960307?'the commercial code (KUHD)':S.h<H_UU40?'UU 1/1995 Art. 102':'UU 40/2007 Art. 122'}`:st;
+}
+const outsideOwners=(c,A)=>Object.keys(c.own).filter(k=>c.own[k]>0&&k!=='P'&&k!==A.id);
 function mergeCheck(A,B){
   if(!B||A===B) return 'Choose another company to merge in.';
-  for(const x of [A,B]) if(x.form!=='PT') return `${coName(x)} is a ${x.form==='PTP'?'PT Perorangan':x.form}. Only regular PTs can merge (penggabungan, ${S.h<H_UU40?'UU 1/1995 Art. 102':'UU 40/2007 Art. 122'}).${x.form==='PTP'?' Convert it into a regular PT first.':' Use Convert to PT on its company page to bring the whole business into a PT.'}`;
+  for(const x of [A,B]){
+    if(x.form==='DP') return `${coName(x)} is a pension fund, a separate legal body for the staff. It cannot be merged with a company.`;
+    if(x.form==='PTP') return `${coName(x)} is a PT Perorangan. Convert it into a regular PT first.`;
+  }
+  // A Perjan or Perum has no shares, so it can only take in a company the state group owns outright.
+  if(A.form!=='PT'){ const o=outsideOwners(B,A); if(o.length) return `${coName(A)} is a ${FORMS[A.form].short} and has no shares to give ${coName(B)}'s other shareholders (${o.map(acctName).join(', ')}). Let a Persero absorb it, or convert ${coName(A)} into a Persero first.`; }
   for(const x of [A,B]) if(x.ipo) return `${coName(x)} is in registration for its IPO; its structure is frozen until it lists.`;
   if(B.tbk) return `${coName(B)} is listed, with public shareholders. A listed company can absorb a private one, but not the other way round here.`;
   if(isAncestor(B,A)) return `${coName(B)} owns ${coName(A)}. A company cannot be merged into its own subsidiary here: open ${coName(B)} and absorb ${coName(A)} instead.`;
@@ -379,7 +390,7 @@ function mergeCos(A,B,opt){
   for(const o of S.orders) if(o.a===B.id) o.a=A.id;
   S.C.splice(S.C.indexOf(B),1); updateLevel(A,true);
   if(S.sel.co===B.id) S.sel.co=A.id; if(S.sel.acct===B.id) S.sel.acct=A.id;
-  if(!opt) logm(`${coName(B)} merged into ${coName(A)} (penggabungan). All assets, ${B.units.length} business unit${B.units.length===1?'':'s'} and ${rp(debt(B))} of loans move across; ${coName(B)} ceases to exist.${I.iss.length?' New shares: '+I.iss.map(x=>`${acctName(x.k)} ${NF.format(x.ns)}`).join(', ')+'.':''} Fees ${rp(I.fee)}${I.sev?`, severance ${rp(I.sev)}`:''}.`,'good');
+  if(!opt) logm(`${coName(B)} merged into ${coName(A)} by ${mergeLaw(A,B)}. All assets, ${B.units.length} business unit${B.units.length===1?'':'s'} and ${rp(debt(B))} of loans move across; ${coName(B)} ceases to exist.${A.form!=='PT'?` The state's capital in it is added to ${coName(A)}.`:I.iss.length?' New shares: '+I.iss.map(x=>`${acctName(x.k)} ${NF.format(x.ns)}`).join(', ')+'.':''} Fees ${rp(I.fee)}${I.sev?`, severance ${rp(I.sev)}`:''}.`,'good');
   return null;
 }
 function spinModal(cid,uid){
@@ -444,10 +455,10 @@ function inbrengModal(cid,uid){
 function mergeModal(cid){
   const A=acct(cid), others=S.C.filter(x=>x!==A);
   if(!others.length) return err('You have only one company. Found or spin off another before you can merge.');
-  if(A.form!=='PT') return err(mergeCheck(A,others[0])||'Only regular PTs can merge.');
+  if(A.form==='DP'||A.form==='PTP') return err(mergeCheck(A,others[0]));
   const draw=el=>{
-    const body=el.querySelector('#mg-body'), bid=body.dataset.b||(others.find(x=>x.form==='PT'&&!isAncestor(x,A))||others[0]).id, B=acct(bid), chk=mergeCheck(A,B), I=chk?null:mergeInfo(A,B);
-    body.innerHTML=`<p class="note">${esc(coName(A))} absorbs the other company. Everything it owns and owes moves across, its board steps down, and its other shareholders receive new ${esc(coName(A))} shares in proportion to its book equity.</p>
+    const body=el.querySelector('#mg-body'), bid=body.dataset.b||(others.find(x=>!mergeCheck(A,x))||others[0]).id, B=acct(bid), chk=mergeCheck(A,B), I=chk?null:mergeInfo(A,B);
+    body.innerHTML=`<p class="note">${esc(coName(A))} absorbs the other company by ${esc(mergeLaw(A,B))}. Everything it owns and owes moves across and its board steps down.${A.form==='PT'?` Its other shareholders receive new ${esc(coName(A))} shares in proportion to its book equity.`:` The state's capital in it is added to ${esc(coName(A))}.`}</p>
       <label class="f">Company to absorb<select id="mg-b">${others.map(x=>`<option value="${x.id}" ${x.id===bid?'selected':''}>${esc(coName(x))}</option>`).join('')}</select></label>
       ${chk?`<div class="alert" role="alert"><b>Not possible</b>${esc(chk)}</div>`:`<div class="rows">
         <div class="row"><span class="k">Book equity of ${esc(coName(B))}</span><span class="v">${rp(I.eqB)}</span></div>
