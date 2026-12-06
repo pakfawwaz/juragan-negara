@@ -1,4 +1,4 @@
-# Juragan Negara
+﻿# Juragan Negara
 
 A browser strategy game built on the Juragan engine: you run Indonesia's state enterprises from the nationalisation of the Dutch firms (2 January 1959) to 31 December 2024. Time runs at 1 second = 1 game hour, with speeds up to 1 second = 1 month.
 
@@ -14,8 +14,8 @@ then visit http://localhost:8765/. `node server.js` also works.
 
 ## What differs from Juragan
 
-- **Starting portfolio.** About twenty state companies after UU 86/1958: estates in Deli and East Java, Dharma Niaga, Bank Umum Negara, Bank Tabungan Pos, power and gas, the railway, PTT, Pegadaian, PPD and DAMRI buses, Bangka tin, forestry, salt, Permina, Pelni, Garuda, Semen Padang, pharmaceuticals, Hutama Karya and hotels.
-- **More nationalisations in 1960.** Escomptobank (Bank Dagang Negara), NHM (Bank Koperasi Tani dan Nelayan, later Bank Exim), NILLMIJ (later Jiwasraya), the Dutch general insurers (Bendasraya, later Jasindo) and the trading houses (Tjipta Niaga, Pantja Niaga) join the portfolio. They come together again later: Bank Mandiri in 1998 and PPI in 2003.
+- **Starting portfolio.** About twenty state companies after UU 86/1958: estates in Deli and East Java, Dharma Niaga, BNI, BRI, Bank Umum Negara, Bank Tabungan Pos, power and gas, the railway, PTT, Pegadaian, PPD and DAMRI buses, Bangka tin, forestry, salt, Permina, Pelni, Garuda, Semen Padang, pharmaceuticals, Hutama Karya and hotels.
+- **More nationalisations in 1960.** Escomptobank (Bank Dagang Negara), NHM (merged with BRI as Bank Koperasi Tani dan Nelayan, split again in 1968 into BRI and Bank Exim), NILLMIJ (later Jiwasraya), the Dutch general insurers (Bendasraya, later Jasindo) and the trading houses (Tjipta Niaga, Pantja Niaga) join the portfolio. They come together again later: Bank Mandiri in 1998 and PPI in 2003.
 - **Dana pensiun.** Any state company can found a pension fund (a Yayasan before UU 11/1992, then a DPPK). The founder pays a share of its payroll each month; staff with a funded pension work better. The fund can invest and can own companies of its own, which are not BUMN and do not count in your score. Supply contracts between the founder and those companies strengthen the fund, but they move value out of the state company and can be caught by a BPK audit.
 - **Collapsible company list.** Subsidiaries fold under their parent in the Companies tab and on the overview.
 - **Company forms by era.** Djawatan/Perjan, PN (then Perum after UU 9/1969), and PT Persero. No new Perjan after UU 19/2003, and the remaining ones become Perum in 2005. Internally these keep the old `UD`/`CV`/`PT` codes.
@@ -24,6 +24,6 @@ then visit http://localhost:8765/. `node server.js` also works.
 - **PSO.** Electricity, fuel, rail, post, fertiliser, Bulog and hospitals sell at government tariffs. Part of the gap is paid back each month as subsidy.
 - **History.** Renames and conversions (PNKA, PJKA, Perumka, KAI; Permina to Pertamina), splits (PLN/PGN 1965, Pos/Telkom 1965), purchases (Shell 1965, Indosat 1980, Inalum 2013, Freeport 2018), crises (Pertamina 1975, Bank Mandiri 1998), new entities (Askes 1968, Astek 1977, the RS Perjan in 2000) and hand-overs (RS Perjan to the Ministry of Health as BLU in 2005, Askes and Jamsostek to BPJS in 2014). The news feed covers 1959 to 2024.
 - **Money of the day.** Amounts are shown and typed in old rupiah before the redenomination of 13 December 1965. The exchange opens on 10 August 1977.
-- **Score.** Value to the state = state equity and the Kas Negara account, plus corporate taxes paid and enterprises handed over, less PMN received. It is compared with the 1959 portfolio kept at its real value and growing 3% a year. A player who does nothing ends close to 1×.
+- **Score.** Value to the state = state equity and the Kas Negara account, plus corporate taxes paid and enterprises handed over, less PMN received. It is compared with the 1959 portfolio kept at its real value and growing 3% a year. A player who does nothing ends close to 1Ã—.
 
 The macro series (inflation, exchange rate, rates, minimum wages, commodity prices) before 2000 are approximate reconstructions for play, not official data.

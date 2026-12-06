@@ -80,6 +80,8 @@ const SEED=[
   {hid:'pln',name:'Listrik dan Gas',form:'CV',reg:'3171',units:[['listrik','3171',1],['listrik','3578',0],['gaskota','3171',0]]},
   {hid:'ka',name:'Kereta Api',form:'UD',reg:'3273',units:[['kereta','3273',1],['kereta','3578',0],['kereta','1271',0]]},
   {hid:'ptt',name:'Pos, Telegrap dan Telepon',form:'UD',reg:'3273',units:[['pos','3273',1],['pos','3578',0],['telekom','3171',0]]},
+  {hid:'bni',name:'Bank Negara Indonesia',form:'CV',reg:'3171',units:[['bank','3171',1],['bank','3578',0],['bank','1271',0],['bank','7371',0]],cash:10},
+  {hid:'bri',name:'Bank Rakyat Indonesia',form:'CV',reg:'3171',units:[['bank','3171',0],['bank','3374',0],['bank','3578',0],['bank','3273',0]],cash:10},
   {hid:'btn',name:'Bank Tabungan Pos',form:'UD',reg:'3171',units:[['bank','3171',0]],cash:8},
   {hid:'ppd',name:'Pengangkutan Djakarta',form:'CV',reg:'3171',units:[['bis','3171',1]]},
   {hid:'damri',name:'DAMRI',form:'UD',reg:'3171',units:[['bis','3273',0],['bis','3578',0],['bis','1271',0]]},
@@ -110,7 +112,7 @@ function reform(c,form){
 }
 // Move the units of some types out into a new state company.
 function splitOff(hid,types,o){
-  const c=byHid(hid); if(!c) return null; const us=c.units.filter(u=>types.includes(u.t)); if(!us.length) return null;
+  const c=byHid(hid); if(!c) return null; const us=c.units.filter(u=>typeof types==='function'?types(u):types.includes(u.t)); if(!us.length) return null;
   const share=us.reduce((s,u)=>s+u.book,0)/Math.max(1,unitBook(c)), cash=Math.max(0,c.cash*share);
   c.units=c.units.filter(u=>!us.includes(u)); c.cash-=cash; c.paidIn=Math.max(0,c.paidIn*(1-share));
   const n=mkCo({hid:o.hid,name:o.name,form:o.form,reg:o.reg||c.reg,units:[],cash:0});
@@ -182,18 +184,19 @@ const HIST=[
   [20140101,()=>{ handOver('askes','UU 24/2011: PT Askes becomes BPJS Kesehatan, a public legal body answering to the president.'); handOver('astek','UU 24/2011: PT Jamsostek becomes BPJS Ketenagakerjaan.'); }],
   [20181221,()=>{ const c=byHid('inalum'); if(!c) return; mkUnit(c,'emas','9404',2,1); const amt=rmoney(1.2*c.units[c.units.length-1].book,1e3); c.loans.push({id:nid('L'),name:'Global bonds for Freeport',prod:'KMK',P:amt,bal:amt,r:0.06,n:120,left:120,pay:annuity(amt,0.06,120),due:addMonths(S.h,1),miss:0}); hlog(`Inalum buys 51,2% of PT Freeport Indonesia (Grasberg) for US$ 3,85 billion, raised with global bonds. ${coName(c)} adds a large gold and copper mine and the debt.`); }],
   [19600301,()=>{ bringIn({hid:'bdn',name:'Bank Dagang Negara',form:'CV',reg:'3171',units:[['bank','3171',1],['bank','3578',0]],cash:8},'The Dutch Escomptobank is nationalised and becomes Bank Dagang Negara.'); }],
-  [19600302,()=>{ bringIn({hid:'bktn',name:'Bank Koperasi Tani dan Nelayan',form:'CV',reg:'3171',units:[['bank','3171',0],['bank','1271',0]],cash:8},'The Indonesian branches of the Nederlandsche Handel-Maatschappij (NHM) are nationalised as Bank Koperasi Tani dan Nelayan.'); }],
+  [19600302,()=>{ const c=byHid('bri'); if(!c) return; let v=0; for(const r of ['3171','1271']){ const u=mkUnit(c,'bank',r,0,0.6); u.tag='nhm'; v+=u.book; } S.stat.pmn+=v; rename('bri','Bank Koperasi Tani dan Nelayan',null,'The Indonesian branches of the Nederlandsche Handel-Maatschappij (NHM) are nationalised and merged with BRI and Bank Tani Nelayan.'); }],
+  [19650717,()=>{ hlog('Penpres 8/1965 folds the state banks into one Bank Negara Indonesia. BNI 1946, BKTN, the Bank Umum Negara and BDN keep working as its numbered units until 1968.'); }],
   [19600401,()=>{ bringIn({hid:'jiwasraya',name:'Pertanggungan Djiwa Sedjahtera',form:'CV',reg:'3171',units:[['asuransi','3171',1],['asuransi','3578',0]],cash:6},'NILLMIJ, the oldest life insurer in the Indies (1859), is nationalised.'); }],
   [19600402,()=>{ bringIn({hid:'bendasraya',name:'Asuransi Bendasraya',form:'CV',reg:'3171',units:[['asuransi','3171',0]],cash:6},'The seized Dutch general insurers are gathered into Asuransi Bendasraya.'); }],
   [19600501,()=>{ bringIn({hid:'tjipta',name:'Tjipta Niaga',form:'CV',reg:'3171',units:[['dagang','3171',1],['dagang','3578',0]]},'The Dutch trading house Internatio, one of the "Big Five", becomes PN Tjipta Niaga.'); }],
   [19600502,()=>{ bringIn({hid:'pantja',name:'Pantja Niaga',form:'CV',reg:'3171',units:[['dagang','3171',0],['dagang','3273',0]]},'Another of the seized "Big Five" trading houses becomes PN Pantja Niaga.'); }],
   [19630101,()=>{ rename('btn','Bank Tabungan Negara',null,'The postal savings bank becomes Bank Tabungan Negara.'); }],
   [19650301,()=>{ rename('jiwasraya','Asuransi Djiwasraya',null,'The nationalised life insurer becomes Asuransi Djiwasraya.'); }],
-  [19680601,()=>{ rename('bktn','Bank Ekspor Impor Indonesia',null,'Bank Koperasi Tani dan Nelayan becomes Bank Ekspor Impor Indonesia (Bank Exim).'); }],
+  [19681205,()=>{ splitOff('bri',u=>u.tag==='nhm',{hid:'bktn',name:'Bank Ekspor Impor Indonesia',form:'CV',msg:'UU 22/1968: the export-import business of the old NHM branches becomes Bank Ekspor Impor Indonesia (Bank Exim).'}); rename('bri','Bank Rakyat Indonesia',null,'UU 21/1968 re-establishes Bank Rakyat Indonesia for the villages and small business.'); rename('bni','Bank Negara Indonesia 1946',null,'UU 17/1968 restores BNI 1946 as a state commercial bank.'); }],
   [19730101,()=>{ rename('bendasraya','Asuransi Jasa Indonesia','PT','Bendasraya merges with Umum Internasional Underwriters into Asuransi Jasa Indonesia (Jasindo).'); }],
   [19840101,()=>{ rename('damri','DAMRI','CV','DAMRI becomes a Perum.'); rename('ppd','Pengangkutan Penumpang Djakarta',null,'PPD becomes Perum PPD.'); }],
   [19840701,()=>{ rename('jiwasraya','Asuransi Jiwasraya','PT','Jiwasraya becomes a Persero.'); }],
-  [19920102,()=>{ for(const [h,n] of [['btn','Bank Tabungan Negara'],['bdn','Bank Dagang Negara'],['bktn','Bank Ekspor Impor Indonesia']]) rename(h,n,'PT','UU 7/1992: the state banks become Persero.'); }],
+  [19920102,()=>{ for(const [h,n] of [['btn','Bank Tabungan Negara'],['bdn','Bank Dagang Negara'],['bktn','Bank Ekspor Impor Indonesia'],['bri','Bank Rakyat Indonesia'],['bni','Bank Negara Indonesia']]) rename(h,n,'PT','UU 7/1992: the state banks become Persero.'); }],
   [20030801,()=>{ const c=byHid('dharma'); if(!c) return; absorb('dharma','tjipta'); absorb('dharma','pantja'); rename('dharma','Perusahaan Perdagangan Indonesia','PT','Dharma Niaga, Tjipta Niaga and Pantja Niaga merge into PT Perusahaan Perdagangan Indonesia (PPI).'); }],
   [20181010,()=>{ hitLoss('jiwasraya',1.3,'Jiwasraya cannot pay its maturing savings-plan policies: years of investments in illiquid "fried" stocks come to light.'); }],
 ];
