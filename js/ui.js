@@ -219,7 +219,7 @@ function coDetail(c){
         <button class="btn sm" data-act="report" data-id="${c.id}">Financial report</button>
         <button class="btn sm" data-act="tradefor" data-id="${c.id}">Trade shares as ${esc(coName(c))}</button>
         ${isPT?`<button class="btn sm" data-act="found" data-parent="${c.id}">Found a subsidiary</button>`:''}
-        ${c.form==='UD'||c.form==='CV'?`<button class="btn sm pri" data-act="convert" data-id="${c.id}">Convert to PT</button>`:''}
+        ${(c.form==='UD'||c.form==='CV'||c.form==='PT')&&c.parent==='P'?`<button class="btn sm pri" data-act="reform" data-id="${c.id}">Change legal form</button>`:''}
         <button class="btn sm" data-act="rename" data-id="${c.id}">Rename</button>
         <button class="btn sm" data-act="relocate" data-id="${c.id}">Move office</button>
         <button class="btn sm" data-act="merge" data-id="${c.id}">Merge another company in</button>
@@ -599,6 +599,7 @@ const ACT={
   editdept:d=>deptModal(d.id,d.v),
   closedept:d=>{ const c=acct(d.id), t=(c.depts||[]).find(x=>x.id===d.v); if(!t) return; askConfirm(`Close ${esc(t.name)}? Its ${t.staff+(t.head?1:0)} people are let go with severance and its jobs become unhandled.`,'Close team',()=>{ closeDept(c,t); render(); }); },
   convert:d=>convertModal(d.id),
+  reform:d=>reformModal(d.id),
   desk:d=>deskModal(d.id),
   sellstake:d=>stakeModal(d.id),
   renamediv:d=>renameDivModal(d.id,d.v),

@@ -282,6 +282,54 @@ function convertModal(cid){
   openModal(`Turn ${coName(c)} into a PT`,'<div id="cv-body" style="display:flex;flex-direction:column;gap:12px"></div>',draw);
 }
 
+/* ---------- Changing the legal form of a state enterprise: Djawatan/Perjan, PN/Perum, Persero.
+   Each step is set by a PP. The codes stay UD/CV/PT; the names follow the era (FORMS). */
+const formShortAt=(f,k)=>f==='UD'?(k<19690801?'Djawatan':'Perjan'):f==='CV'?(k<19690801?'PN':'Perum'):(k<19690801?'PT':'Persero');
+function reformTargets(c){ return c.form==='UD'?['CV','PT']:c.form==='CV'?['UD','PT']:c.form==='PT'?['CV','UD']:[]; }
+function reformCheck(c,to){
+  const k=kNow(), nm=formShortAt(to,k), h=S.h;
+  if(c.parent!=='P') return `${coName(c)} is a subsidiary. Only a company the state owns directly can be a ${nm}.`;
+  if(c.tbk) return `${coName(c)} is listed. Take it private before it can stop being a Persero.`;
+  if(to==='UD'){
+    if(c.form==='PT') return k<19690801?'A PT becomes a Djawatan in two steps, through a PN, and under UU 19 Prp/1960 enterprises move away from the departments, not back.':'A Persero becomes a Perjan in two steps: first a Perum, then a Perjan.';
+    if(k<19690801) return 'Under UU 19 Prp/1960 department enterprises are being turned into PN, not the other way round. A PN can become a Perjan only under UU 9/1969 (from August 1969).';
+    if(h>=H_BUMN03) return 'UU 19/2003 leaves only Perum and Persero: no company can become a Perjan any more.';
+  }
+  if(c.form==='PT'){ const others=Object.keys(c.own).filter(x=>x!=='P'&&c.own[x]>0); if(others.length) return `${coName(c)} has other shareholders (${others.map(x=>isExt(x)?extName(x):x==='PUB'?'the public':acctName(x)).join(', ')}). A ${nm} is wholly owned by the state: buy them out first.`; }
+  if(to!=='UD'&&equity(c)<=0) return `${coName(c)} has no positive net assets (equity ${rp(equity(c))}). A ${nm} needs capital of its own: inject capital or pay down loans first.`;
+  const fee=formFee(to,h); if(c.cash<fee) return `Not enough in ${coName(c)}'s account for the PP and the deeds: ${rp(fee)} needed, ${rp(c.cash)} available.`;
+  return null;
+}
+function reformCo(c,to){
+  const e=reformCheck(c,to); if(e) return e;
+  const old=coName(c), fee=formFee(to,S.h), k=kNow();
+  c.cash-=fee; book(c,'opex',fee);
+  if(c.form==='PT'){ c.reserve=0; }
+  reform(c,to); updateLevel(c,true);
+  const why={UD:'It goes back under its department: no longer a legal entity, its surplus goes to the treasury and the department budget covers its deficits.',
+    CV:k<19690801?'It becomes a legal entity with capital of its own, run under UU 19 Prp/1960, and pays corporate tax.':'It becomes a legal entity with capital of its own, set up to serve the public and still make a profit, and pays corporate tax.',
+    PT:''}[to];
+  logm(`By government regulation (PP), ${old} becomes ${coName(c)}. ${why} The whole business, units, accounts and loans stay with it. Fees ${rp(fee)}.`,'good');
+  S.dirty=true; return null;
+}
+function reformModal(cid){
+  const c=acct(cid); if(!c) return; const k=kNow();
+  const desc={UD:k<19690801?'Department enterprise. Not a legal entity; the department carries its debts and its surplus goes to the treasury, untaxed.':'Perusahaan Jawatan. Runs inside its department to serve the public; surplus to the treasury, untaxed, deficits covered by the budget.',
+    CV:k<19690801?'Perusahaan Negara. A legal entity wholly owned by the state, with capital of its own. Pays corporate tax.':'Perusahaan Umum. A legal entity wholly owned by the state, capital not split into shares; serves the public and pays corporate tax.',
+    PT:'Perusahaan Perseroan. A company with shares, at least 51% held by the state. Can take a partner, found subsidiaries and later list on the exchange.'};
+  const opts=reformTargets(c);
+  openModal(`Change the legal form of ${coName(c)}`,`<div style="display:flex;flex-direction:column;gap:12px">
+    <p class="note">${esc(coName(c))} is now a ${formShortAt(c.form,k)}. A change of form is made by government regulation (PP); the business, its units, accounts and loans stay with it.</p>
+    ${opts.map(f=>{ const isPT=f==='PT'&&c.form!=='PT', chk=isPT?((c.form==='UD'||c.form==='CV')?null:'') :reformCheck(c,f);
+      return `<div class="unit"><div><h4>Become a ${formShortAt(f,k)}</h4><div class="meta">${desc[f]}</div>${chk?`<div class="meta down" style="margin-top:4px">${esc(chk)}</div>`:''}</div>
+        <div style="text-align:right"><div class="meta">${isPT?'Notary, capital and commissioner on the next screen':'Fees '+rp(formFee(f,S.h))}</div><button class="btn sm pri" data-f="${f}" ${chk?'disabled':''} style="margin-top:6px">${isPT?'Continue':'Convert'}</button></div></div>`; }).join('')}
+    <div class="btns"><button class="btn" data-act="close">Cancel</button></div></div>`,el=>{
+    el.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ const f=b.dataset.f;
+      if(f==='PT'&&c.form!=='PT'){ closeModal(); convertModal(c.id); return; }
+      askConfirm(`Turn ${esc(coName(c))} into a ${formShortAt(f,k)}? Fees ${rp(formFee(f,S.h))}.`,'Convert',()=>{ if(err(reformCo(c,f))) return; closeModal(); render(); }); });
+  });
+}
+
 /* ---------- Moving your personal shares into one of your PTs */
 const stakeFee=h=>rmoney(2e6*cpi(h),1000);
 function stakeBuyers(c){ return S.C.filter(y=>y!==c&&y.form==='PT'&&!isAncestor(c,y)); }
