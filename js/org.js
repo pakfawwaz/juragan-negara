@@ -18,9 +18,12 @@ function turnover12(c){ const hs=(c.hist||[]).slice(-12); if(!hs.length) return 
 function sizeOf(assets,turn,h){ const R=sizeRules(h), la=R.A.findIndex(x=>assets<=x), lt=R.T.findIndex(x=>turn<=x); return Math.max(la<0?3:la, lt<0?3:lt); }
 const levelOf=c=>sizeOf(Math.max(0,equity(c)),turnover12(c),S.h);
 const SZ=c=>LEVELS[c.level||0];
-/* Smallest board expected for the size class: half the maximum, rounded up. Only a regular PT has commissioners. */
+/* Supervisory board (role 'kom'): komisaris in a regular PT, Dewan Pengawas in a PN/Perum. */
+const hasSupervisors=c=>c.form==='PT'||c.form==='CV';
+const komWord=(c,plural)=>c.form==='CV'?(plural?'Dewan Pengawas members':'Dewan Pengawas member'):(plural?'commissioners':'commissioner');
+/* Smallest board expected for the size class: half the maximum, rounded up. */
 function boardShort(c){ const Z=SZ(c), n=r=>(c.board||[]).filter(b=>b.role===r).length;
-  const mD=Math.ceil(Z.dirs/2), mK=c.form==='PT'?Math.ceil(Z.koms/2):0, d=n('dir'), k=n('kom');
+  const mD=Math.ceil(Z.dirs/2), mK=hasSupervisors(c)?Math.ceil(Z.koms/2):0, d=n('dir'), k=n('kom');
   return d<mD||k<mK?{Z,d,k,mD,mK}:null; }
 function nextLevelText(c){ const lv=c.level||0; if(lv>=3) return ''; const R=sizeRules(S.h);
   return `Usaha ${LEVELS[lv+1].n} needs turnover above ${rp(R.T[lv])} a year or net assets above ${rp(R.A[lv])} (${R.law}); ${coName(c)} has ${rp(turnover12(c))} and ${rp(Math.max(0,equity(c)))}.`; }
@@ -441,7 +444,7 @@ function personRow(c,f,extra){
     <td><button class="btn sm ${self?'':'bad'}" data-act="fire" data-id="${c.id}" data-b="${p.id}">${self?'Step down':'Dismiss'}</button></td></tr>`;
 }
 function orgPanel(c){
-  const pt=c.form==='PT'||c.form==='PTP', canKom=c.form==='PT', me=c.board.find(b=>b.who==='P'), Z=SZ(c), lv=c.level||0, R=sizeRules(S.h);
+  const pt=c.form==='PT'||c.form==='PTP', canKom=hasSupervisors(c), komN=komWord(c), me=c.board.find(b=>b.who==='P'), Z=SZ(c), lv=c.level||0, R=sizeRules(S.h);
   const cnt=t=>(c.org||[]).filter(p=>p.tier===t).length, dirs=c.board.filter(b=>b.role==='dir'), koms=c.board.filter(b=>b.role==='kom');
   const head=['Role','Name','From','Skill','References','Pay / month',''];
   const th=`<thead><tr>${head.map((h,i)=>`<th${i===3||i===5?' class="n"':''}>${h}</th>`).join('')}</tr></thead>`;
@@ -455,11 +458,11 @@ function orgPanel(c){
         <div class="row"><span class="k">Net assets</span>${L(()=>rp(Math.max(0,equity(c))),'span','v')}</div>
         <div class="row"><span class="k">Best candidates</span><span class="v">skill up to ~${Z.tal.cap}</span></div>
       </div>
-      <div class="rows">${capRow('Directors',dirs.length,Z.dirs)}${pt?capRow('Commissioners',koms.length,Z.koms):''}${capRow('Teams',(c.depts||[]).length,DEPT_MAX[lv])}<div class="row"><span class="k">Team heads</span><span class="v">${HEADT[lv].t}</span></div><div class="row"><span class="k">Jobs to cover</span><span class="v">${jobsAt(lv).length}</span></div>${capRow('Regional divisions',(c.divs||[]).length,Z.divs)}</div>
+      <div class="rows">${capRow('Directors',dirs.length,Z.dirs)}${canKom?capRow(c.form==='CV'?'Dewan Pengawas':'Commissioners',koms.length,Z.koms):''}${capRow('Teams',(c.depts||[]).length,DEPT_MAX[lv])}<div class="row"><span class="k">Team heads</span><span class="v">${HEADT[lv].t}</span></div><div class="row"><span class="k">Jobs to cover</span><span class="v">${jobsAt(lv).length}</span></div>${capRow('Regional divisions',(c.divs||[]).length,Z.divs)}</div>
       <p class="note">${lv<3?esc(nextLevelText(c))+' '+esc(unlockText(lv+1).replace('It can now have','At that size it can have')):'The largest class: every position is open.'} Size is re-measured on the 1st of each month.</p>
     </div></div></section>
 
-  <section class="panel"><div class="panel-h"><div><h3>${pt?'Direksi & dewan komisaris':'Direksi'}</h3><div class="note">${pt?esc(lawPT(S.h).law.split(' tentang')[0])+(c.form==='PTP'?': a PT Perorangan needs at least one director.':': a PT needs at least one director and one commissioner.')+(Z.fn?' Give directors a function to make them CFO, COO, CMO or CHRO.':' Functional directors (CFO, COO…) become possible at Usaha Kecil.'):(c.form==='UD'?`A ${FORMS.UD.short} is run by a head appointed inside the department, helped by other directors.`:`A ${FORMS.CV.short} is run by a board of directors appointed by the minister.`)+(Z.fn?' Give directors a function to make them CFO, COO, CMO or CHRO.':' Functional directors (CFO, COO…) become possible at Usaha Kecil.')}</div></div>
+  <section class="panel"><div class="panel-h"><div><h3>${pt?'Direksi & dewan komisaris':c.form==='CV'?'Direksi & dewan pengawas':'Direksi'}</h3><div class="note">${pt?esc(lawPT(S.h).law.split(' tentang')[0])+(c.form==='PTP'?': a PT Perorangan needs at least one director.':': a PT needs at least one director and one commissioner.')+(Z.fn?' Give directors a function to make them CFO, COO, CMO or CHRO.':' Functional directors (CFO, COO…) become possible at Usaha Kecil.'):(c.form==='UD'?`A ${FORMS.UD.short} is run by a head appointed inside the department, helped by other directors.`:`A ${FORMS.CV.short} is run by a board of directors appointed by the minister and overseen by a Dewan Pengawas.`)+(Z.fn?' Give directors a function to make them CFO, COO, CMO or CHRO.':' Functional directors (CFO, COO…) become possible at Usaha Kecil.')}</div></div>
       ${pt?L(()=>compliant(c)?['Board complete',''] : ['Board incomplete','down'],'span','chip'):''}</div>
     <div class="panel-b">
       <div class="grid3">
@@ -472,8 +475,8 @@ function orgPanel(c){
       ${c.board.length?`<div class="tbl-wrap"><table>${th}<tbody>${c.board.map(b=>personRow(c,{p:b,where:'board'},b.role==='dir'?fnSel(b):'')).join('')}</tbody></table></div>`:'<p class="note warn">Nobody is running this company. Output and oversight suffer.</p>'}
       <div class="btns">
         <button class="btn pri sm" data-act="hire" data-id="${c.id}" data-v="dir">Hire a director</button>
-        ${canKom?`<button class="btn sm" data-act="hire" data-id="${c.id}" data-v="kom">Hire a commissioner</button>`:''}
-        ${me?'':`<button class="btn sm" data-act="join" data-id="${c.id}" data-v="dir">Join as director</button>${canKom?`<button class="btn sm" data-act="join" data-id="${c.id}" data-v="kom">Join as commissioner</button>`:''}`}
+        ${canKom?`<button class="btn sm" data-act="hire" data-id="${c.id}" data-v="kom">Hire a ${komN}</button>`:''}
+        ${me?'':`<button class="btn sm" data-act="join" data-id="${c.id}" data-v="dir">Join as director</button>${canKom?`<button class="btn sm" data-act="join" data-id="${c.id}" data-v="kom">Join as ${komN}</button>`:''}`}
       </div>
       ${me?`<div class="fields"><label class="f">Your pay from ${esc(coName(c))} / month<input type="number" id="dir-${c.id}" min="0" step="100000" value="${Math.round(c.dir)}"></label><button class="btn" data-act="setdir" data-id="${c.id}">Set pay</button></div>
       <p class="note">Paid on the 25th with PPh 21 withheld (now ${L(()=>rp(pph21(S.h,c.dir)))} / month). It is a deductible cost for the company.</p>`:''}
@@ -504,9 +507,9 @@ function orgPanel(c){
 function capErr(c,role){
   const Z=SZ(c), cnt=t=>(c.org||[]).filter(p=>p.tier===t).length, nx=nextLevelText(c);
   if(['vp','mgr','staff'].includes(role)) return 'Head-office staff, managers and VPs are recruited automatically when you set up a team under Organisation.';
-  if(role==='kom'&&c.form!=='PT') return `Only a regular PT has a board of commissioners.`;
+  if(role==='kom'&&!hasSupervisors(c)) return `Only a regular PT (commissioners) or a ${FORMS.CV.short} (Dewan Pengawas) has a supervisory board.`;
   if(role==='dir'&&c.board.filter(b=>b.role==='dir').length>=Z.dirs) return `As a Usaha ${Z.n}, ${coName(c)} can have at most ${Z.dirs} directors. ${nx}`;
-  if(role==='kom'&&c.board.filter(b=>b.role==='kom').length>=Z.koms) return `As a Usaha ${Z.n}, ${coName(c)} can have at most ${Z.koms} commissioner${Z.koms>1?'s':''}. ${nx}`;
+  if(role==='kom'&&c.board.filter(b=>b.role==='kom').length>=Z.koms) return `As a Usaha ${Z.n}, ${coName(c)} can have at most ${Z.koms} ${komWord(c,Z.koms>1)}. ${nx}`;
   if(['vp','mgr','staff'].includes(role)){ const max=Z[role], nm={vp:'VPs',mgr:'managers',staff:'head-office staff'}[role];
     if(!max) return `${coName(c)} is a Usaha ${Z.n} and is too small for ${nm}. ${role==='mgr'?'Managers come at Usaha Kecil.':'VPs come at Usaha Menengah.'} ${nx}`;
     if(cnt(role)>=max) return `As a Usaha ${Z.n}, ${coName(c)} can have at most ${max} ${nm}. ${nx}`; }
@@ -516,7 +519,7 @@ function hireModal(cid,role,divId){
   const c=acct(cid), pt=c.form==='PT'||c.form==='PTP', Z=SZ(c), div=divId?(c.divs||[]).find(v=>v.id===divId):null;
   if(err(capErr(c,role))) return;
   if(role==='divhead'&&(!div||div.head)) return err(div?`${div.name} already has a head.`:'That division no longer exists.');
-  const what=TIER[role].n, needFn=['vp','mgr','staff'].includes(role), dirFn=role==='dir'&&hasDireksi(c);
+  const what=role==='kom'?komWord(c):TIER[role].n, needFn=['vp','mgr','staff'].includes(role), dirFn=role==='dir'&&hasDireksi(c);
   const taken=new Set(c.board.filter(b=>b.role==='dir'&&b.fn).map(b=>b.fn));
   const fnOpts=needFn?FNS.map(f=>`<option value="${f}">${FN[f].en} (${FN[f].n})</option>`).join(''):dirFn?`<option value="">No specific function</option>${!taken.has('ceo')&&!c.board.some(b=>b.role==='dir')?`<option value="ceo" selected>${esc(chiefTitle(c))}</option>`:''}${Z.fn?FNS.filter(f=>!taken.has(f)).map(f=>`<option value="${f}">${FN[f].t}</option>`).join(''):''}`:'';
   const card=x=>{ const rb=refBand(x.integ); return `<div class="unit"><div><h4>${esc(x.name)}</h4><div class="meta">${esc(x.bg)}</div>
