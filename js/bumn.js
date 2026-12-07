@@ -77,7 +77,7 @@ const SEED=[
   {hid:'ppnj',name:'Perkebunan Negara Djawa',form:'CV',reg:'3578',units:[['tebu','3515',0],['tebu','3506',0],['kopi','3509',0],['teh','3204',1]]},
   {hid:'dharma',name:'Dharma Niaga',form:'CV',reg:'3171',units:[['dagang','3171',1],['dagang','3578',0],['dagang','1271',0]]},
   {hid:'bank',name:'Bank Umum Negara',form:'CV',reg:'3171',units:[['bank','3171',1],['bank','3578',0]],cash:12},
-  {hid:'pln',name:'Listrik dan Gas',form:'CV',reg:'3171',units:[['listrik','3171',1],['listrik','3578',0],['gaskota','3171',0]]},
+  {hid:'pln',name:'Listrik dan Gas',form:'UD',reg:'3171',units:[['listrik','3171',1],['listrik','3578',0],['gaskota','3171',0]]},
   {hid:'ka',name:'Kereta Api',form:'UD',reg:'3273',units:[['kereta','3273',1],['kereta','3578',0],['kereta','1271',0]]},
   {hid:'ptt',name:'Pos, Telegrap dan Telepon',form:'UD',reg:'3273',units:[['pos','3273',1],['pos','3578',0],['telekom','3171',0]]},
   {hid:'bni',name:'Bank Negara Indonesia',form:'CV',reg:'3171',units:[['bank','3171',1],['bank','3578',0],['bank','1271',0],['bank','7371',0]],cash:10},
@@ -146,9 +146,9 @@ function absorb(intoHid,fromHid){ const A=byHid(intoHid), B=byHid(fromHid); if(!
 const usdAmt=m=>m*1e6*usd(S.h);
 
 const HIST=[
-  [19600101,()=>{ for(const c of S.C) if(c.form==='CV') logm(`${coName(c)} is now a Perusahaan Negara under UU 19 Prp/1960.`,'news'); }],
+  [19600430,()=>{ for(const c of S.C) if(c.form==='CV') logm(`${coName(c)} is now a Perusahaan Negara under Perpu 19/1960.`,'news'); }],
   [19610101,()=>{ rename('hutan','Perhutani','CV','PP 17–30/1961 turns the forestry service into PN Perhutani.'); rename('garam','Garam','CV','PN Garam takes over the old salt monopoly.'); rename('timah','Tambang Timah','CV','PN Tambang Timah unites the Bangka, Belitung and Singkep mines (PP 87/1961).'); rename('ptt','Postel','CV','PN Pos dan Telekomunikasi replaces the PTT service.'); }],
-  [19610501,()=>{ rename('pln','Perusahaan Listrik Negara',null,'The BPU-PLN board takes over electricity and gas.'); }],
+  [19610501,()=>{ rename('pln','Perusahaan Listrik Negara','CV','The BPU-PLN board takes over electricity and gas from the Djawatan.'); }],
   [19630525,()=>{ rename('ka','Kereta Api','CV','PP 22/1963 turns the railway service into PN Kereta Api (PNKA).'); }],
   [19640101,()=>{ const c=byHid('ppn'); if(!c) return; for(const [t,r] of [['karet','1209'],['sawit','1218']]) mkUnit(c,t,r,0,0.5); S.dirty=true; hlog(`Konfrontasi: British estates in North Sumatra are put under state supervision and handed to ${coName(c)}.`); }],
   [19650101,()=>{ splitOff('pln',['gaskota'],{hid:'pgn',name:'Perusahaan Gas Negara',form:'CV',msg:'PP 19/1965 splits the gas business from PLN.'}); }],
@@ -174,7 +174,7 @@ const HIST=[
   [19940616,()=>{ rename('pln','PLN','PT','PP 23/1994: Perum Listrik Negara becomes PT PLN (Persero).'); rename('pgn','Perusahaan Gas Negara','PT','PT PGN (Persero).'); }],
   [19950620,()=>{ rename('ptt','Pos Indonesia','PT','PP 5/1995: PT Pos Indonesia (Persero).'); }],
   [19960311,()=>{ rename('ppn','Perkebunan Nusantara III','PT','The estate companies are regrouped into the PTPNs.'); rename('ppnj','Perkebunan Nusantara XI','PT','The Java sugar estates become PTPN.'); }],
-  [19980601,()=>{ rename('ka','Kereta Api Indonesia','PT','PP 19/1998: PT Kereta Api (Persero).'); }],
+  [19990601,()=>{ rename('ka','Kereta Api Indonesia','PT','PP 19/1998 and the deed of 1 June 1999: PT Kereta Api (Persero).'); }],
   [19981002,()=>{ const c=byHid('bank'); if(!c) return; absorb('bank','bdn'); absorb('bank','bktn'); absorb('bank','bin'); c.name='Bank Mandiri'; for(const r of ['3171','3578','1271']) mkUnit(c,'bank',r,1,0.3); hitLoss('bank',0.7,'Bank Bumi Daya, Bank Dagang Negara, Bank Exim and Bapindo merge into Bank Mandiri, carrying the bad loans of the 1998 crisis.'); }],
   [20001201,()=>{ for(const [hid,nm,reg] of [['rscm','RSUP Dr. Cipto Mangunkusumo','3171'],['rsf','RSUP Fatmawati','3174'],['rshs','RSUP Dr. Hasan Sadikin','3273'],['rsk','RSUP Dr. Kariadi','3374'],['rss','RSUP Dr. Sardjito','3404'],['rsws','RSUP Dr. Wahidin Sudirohusodo','7371']]) if(REG[reg]) mkCo({hid,name:nm,form:'UD',reg,units:[['rs',reg,reg==='3171'?2:1]],cash:2,bookF:0.7}); hlog('PP 116–125/2000: thirteen central hospitals become Perusahaan Jawatan (RS Perjan) under the state-enterprise portfolio.'); }],
   [20021215,()=>{ sellOff('indosat','STT of Singapore',c=>ownPct(c,'P')*(c.tbk?mcap(c):equity(c))*1.3*0.42,'Divestment: 41,94% of Indosat is sold to Singapore Technologies Telemedia, and the state keeps only a minority.'); }],

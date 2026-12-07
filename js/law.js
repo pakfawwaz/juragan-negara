@@ -7,7 +7,7 @@ function lotSize(h){ return h<H_LOT?500:100; }
 function exName(h){ return keyH(h)<19770810?'Bursa Efek Jakarta (old board, PPUE 1952)':h<H_IDX?'Bursa Efek Jakarta (BEJ)':'Bursa Efek Indonesia (BEI / IDX)'; }
 // State enterprise law by date. UU 19 Prp/1960 made the seized Dutch firms Perusahaan Negara (PN);
 // UU 9/1969 replaced PN with three forms: Perjan, Perum and Persero. UU 19/2003 kept only Perum and Persero.
-const H_PN=hK(19600101), H_UU9=hK(19690801), H_UU1=hK(19960307), H_BUMN03=hK(20030619), H_MBUMN=hK(19980316);
+const H_PN=hK(19600430), H_UU9=hK(19690801), H_UU1=hK(19960307), H_BUMN03=hK(20030619), H_MBUMN=hK(19980316);
 const kNow=()=>keyH((typeof S!=='undefined'&&S)?S.h:hK(19590102));
 function lawPT(h){
   if(h<H_UU9) return {law:'KUHD Art. 36–56 (the colonial commercial code) and ICW for state capital', minAuth:0, minPaid:0, founders:2, note:'A state PT (NV) is founded by notarial deed under the old commercial code. The state\'s stake is capital separated from the budget. The state can hold every share; a second founder can be a regional government, a foreign state or another state company.'};
