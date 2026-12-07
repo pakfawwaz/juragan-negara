@@ -655,7 +655,7 @@ const CHG={
   dfn:(d,el)=>{ const c=acct(d.id), b=c.board.find(x=>x.id===d.b); if(!b) return; const v=el.value;
     if(v&&v!=='ceo'&&!SZ(c).fn){ render(); return err(`Functional directors need a company of at least Usaha Kecil. ${nextLevelText(c)}`); }
     const prev=c.board.find(x=>x!==b&&x.role==='dir'&&v&&x.fn===v); if(prev){ prev.fn=''; }
-    b.fn=v; logm(`${coName(c)}: ${b.who==='P'?'you are':b.name+' is'} now ${titleOf(c,b)}${prev?`; ${prev.who==='P'?'you move':prev.name+' moves'} to ${titleOf(c,prev)}`:''}.`); render(); },
+    b.fn=v; b.fnHand=!v; logm(`${coName(c)}: ${b.who==='P'?'you are':b.name+' is'} now ${titleOf(c,b)}${prev?`; ${prev.who==='P'?'you move':prev.name+' moves'} to ${titleOf(c,prev)}`:''}.`); render(); },
   payp:(d,el)=>{ const c=acct(d.id); c.pay.mode=el.value; logm(`${coName(c)} pay policy: ${PAY_MODES[el.value].toLowerCase()}.`); },
   payplus:(d,el)=>{ const c=acct(d.id); c.pay.plus=clamp(+el.value||0,0,20); },
   paystaff:(d,el)=>{ acct(d.id).pay.staff=el.checked; },

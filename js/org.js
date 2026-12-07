@@ -34,6 +34,13 @@ function updateLevel(c,quiet){ const n=levelOf(c), o=c.level??n; c.level=n;
 /* ---------- Functions, tiers and pay */
 const FN={ceo:{n:'Utama',en:'Chief executive',t:'Direktur Utama'},fin:{n:'Keuangan',en:'Finance',t:'Direktur Keuangan (CFO)'},ops:{n:'Operasional',en:'Operations',t:'Direktur Operasional (COO)'},mkt:{n:'Pemasaran',en:'Marketing',t:'Direktur Pemasaran (CMO)'},hr:{n:'SDM',en:'Human resources',t:'Direktur SDM (CHRO)'}};
 const FNS=['fin','ops','mkt','hr'];
+// Order in which directors without a portfolio are given one: finance and operations first, then people, then marketing.
+const FN_ORDER=['fin','ops','hr','mkt'];
+function nextFn(c){ const ds=c.board.filter(b=>b.role==='dir'); if(!ds.length) return 'ceo'; if(!hasDireksi(c)||!SZ(c).fn) return ''; const t=new Set(ds.map(b=>b.fn)); return FN_ORDER.find(f=>!t.has(f))||''; }
+// Directors who have no portfolio get the next open one, unless you left them without one on purpose.
+function autoFn(c,quiet){ if(!hasDireksi(c)||!SZ(c).fn) return; const ds=c.board.filter(b=>b.role==='dir'), chief=ds.find(b=>b.fn==='ceo')||ds[0], out=[];
+  for(const b of ds){ if(b===chief||b.fn||b.fnHand) continue; const f=nextFn(c); if(!f) break; b.fn=f; out.push(`${b.who==='P'?'you':b.name} as ${fnTitle(c,f)}`); }
+  if(out.length&&!quiet) logm(`${coName(c)}: directors without a portfolio assigned: ${out.join(', ')}.`); }
 // Persero, PT Perorangan, PN/Perum and Djawatan/Perjan all have a leadership whose members can take a function.
 const hasDireksi=c=>['PT','PTP','CV','UD'].includes(c.form);
 /* A Djawatan, and a Perjan until PP 6/2000 (21 Feb 2000), is run like a government office: a Kepala with kepala bagian
@@ -153,7 +160,7 @@ function autoBoard(c){ const A=abOf(c); if(!A||!A.on) return;
       if(!x){ miss.push(role==='dir'?dirWord(c):komWord(c)); break; }
       if(x.fee){ c.cash-=x.fee; book(c,'opex',x.fee); }
       const p={id:nid('B'),who:'X',role,src:x.src,name:x.name,bg:x.bg,skill:x.skill,integ:x.integ,sal:x.sal,mkt:x.src==='pro'?x.sal:0,since:S.h};
-      if(role==='dir'&&!c.board.some(b=>b.role==='dir')) p.fn='ceo';
+      if(role==='dir'){ const f=nextFn(c); if(f) p.fn=f; }
       c.board.push(p); (c.hired||(c.hired=[])).push(x.key);
       out.push(`${x.name} (${x.src==='pro'?'professional':'political appointee'}, skill ${x.skill}, ${refBand(x.integ)[0].toLowerCase()}) as ${titleOf(c,p)} at ${rp(x.sal)} a month${x.fee?`, fee ${rp(x.fee)}`:''}`);
     } }
@@ -582,7 +589,7 @@ function hireModal(cid,role,divId){
   if(role==='divhead'&&(!div||div.head)) return err(div?`${div.name} already has a head.`:'That division no longer exists.');
   const what=role==='kom'?komWord(c):role==='dir'?dirWord(c):TIER[role].n, needFn=['vp','mgr','staff'].includes(role), dirFn=role==='dir'&&hasDireksi(c);
   const taken=new Set(c.board.filter(b=>b.role==='dir'&&b.fn).map(b=>b.fn));
-  const fnOpts=needFn?FNS.map(f=>`<option value="${f}">${FN[f].en} (${FN[f].n})</option>`).join(''):dirFn?`<option value="">No specific function</option>${!taken.has('ceo')&&!c.board.some(b=>b.role==='dir')?`<option value="ceo" selected>${esc(chiefTitle(c))}</option>`:''}${Z.fn?FNS.filter(f=>!taken.has(f)).map(f=>`<option value="${f}">${fnTitle(c,f)}</option>`).join(''):''}`:'';
+  const fnOpts=needFn?FNS.map(f=>`<option value="${f}">${FN[f].en} (${FN[f].n})</option>`).join(''):dirFn?`<option value="">No specific function</option>${!taken.has('ceo')&&!c.board.some(b=>b.role==='dir')?`<option value="ceo" selected>${esc(chiefTitle(c))}</option>`:''}${Z.fn?FN_ORDER.filter(f=>!taken.has(f)).map(f=>`<option value="${f}" ${f===nextFn(c)?'selected':''}>${fnTitle(c,f)}</option>`).join(''):''}`:'';
   const card=x=>{ const rb=refBand(x.integ); return `<div class="unit"><div><h4>${esc(x.name)}</h4><div class="meta">${esc(x.bg)}</div>
       <div class="meta" style="display:flex;gap:8px;align-items:center;margin-top:4px">Skill <span class="prog" style="width:90px"><i style="width:${x.skill}%"></i></span> ${x.skill} <span class="chip ${rb[1]}">${rb[0]}</span></div></div>
       <div style="text-align:right"><div class="num">${rp(x.sal)} / mo</div><div class="meta">${x.fee?(role==='staff'?'Recruitment cost ':'Headhunter fee ')+rp(x.fee):'No fee'}</div><button class="btn sm pri" data-k="${x.key}" style="margin-top:6px">Hire</button></div></div>`; };

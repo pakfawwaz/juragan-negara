@@ -30,7 +30,7 @@ function migrate(){
   S.news=NEWS.filter(n=>n[0]<=keyH(S.h)).length; // the news list grew and was sorted: re-find our place by date
   if(S.life){ delete S.life; if(S.tab==='life') S.tab='home'; }
   S.stat=S.stat||{div:0,tax:0,pmn:0,out:0,pso:0}; S.pmn=S.pmn||[]; S.histI=HIST.filter(e=>e[0]<=keyH(S.h)).length; seedMissing(); // the event list may have grown: re-find our place by date
-  for(const c of S.C) if(!c.pb) c.pb={board:c.ab?'own':'cls',teams:'cls'}; // board settings made before Pembinaan stay with the company
+  for(const c of S.C){ if(!c.pb) c.pb={board:c.ab?'own':'cls',teams:'cls'}; autoFn(c,true); } // board settings made before Pembinaan stay with the company
   for(const a of [S.P,...S.C]){ if(a.sav) a.cash+=a.sav; delete a.sav; a.bonds=a.bonds||[]; }
   const mapR=r=>REG[r]?r:(OLD_REG[r]||'3171'); S.home=mapR(S.home||'3171');
   S.sel.regf=S.sel.regf||{p:'',b:''}; S.sel.rep=S.sel.rep||{e:'P',per:'Q',i:0}; S.P.hist=S.P.hist||[];
@@ -177,7 +177,7 @@ function monthClose(y,m){
     }
     lifeEvents(c);
     for(const f of allPeople(c)){ const b=f.p; if(b.src==='pro'&&b.mkt>0&&b.sal<0.8*b.mkt&&rnd()<0.25*(1-0.6*fnScore(c,'hr')/100)){ removePerson(c,f); logm(`${b.name} resigned from ${coName(c)}: ${rp(b.sal)} a month is well below the ${rp(b.mkt)} the market pays.`,'bad'); toast('Resignation',`${b.name} left ${coName(c)} over pay.`); S.dirty=true; } }
-    autoBoard(c); autoTeams(c);
+    autoBoard(c); autoFn(c); autoTeams(c);
     const G=gov(c);
     const fin=fnScore(c,'fin');
     for(const f of allPeople(c)){
