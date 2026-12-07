@@ -193,7 +193,7 @@ function convInfo(c,o){
   const h=S.h, law=lawPT(h), ptp=o.form==='PTP', mode=o.mode||'new';
   const nonCash=unitBook(c)+holdMV(c)+bondMV(c), eq=equity(c), appr=kjppNeed(nonCash,h)?kjppFee(h):0;
   if(mode==='into'){ const t=acct(o.target); return {mode,t,eq,nonCash,appr,fee:formFee('PT',h)+appr,law}; }
-  const pct=ptp?0:clamp((+o.pct||1)/100,0.01,0.49), partner=ptp?null:(o.partner||'F');
+  const solo=ptp||o.partner==='NONE', pct=solo?0:clamp((+o.pct||1)/100,0.01,0.49), partner=solo?null:(o.partner||'F');
   const total=Math.max(0,eq)/(1-pct), pcap=total*pct;
   return {mode,eq,nonCash,appr,fee:formFee(o.form,h)+appr,law,pct,partner,total,pcap,ptp};
 }
@@ -212,7 +212,7 @@ function convertCheck(c,o){
   }
   if(o.form==='PTP'){ if(h<H_PTP) return 'PT Perorangan only exists from February 2021 (PP 8/2021).'; if(c.form==='CV') return 'A CV has two partners; a PT Perorangan has one. Convert to a regular PT.'; if((c.level||0)>1) return `A PT Perorangan is only for micro and small businesses. ${coName(c)} is a Usaha ${SZ(c).n}.`; }
   else if(I.total<I.law.minPaid) return `Paid-up capital would be ${rp(I.total)}, below the ${rp(I.law.minPaid,true)} minimum under ${I.law.law}. Inject capital first.`;
-  if(I.partner==='P') return 'The state already owns the business, so it cannot also be the second shareholder. A Persero needs two founders: pick an outside partner or another Persero.';
+  if(I.partner==='P') return 'The state already owns the business, so it cannot also be the second shareholder. Choose "None: 100% state-owned" instead.';
   if(I.partner&&!isExt(I.partner)){ const pa=acct(I.partner); if(!pa) return 'Choose the second shareholder.'; if(pa.cash<I.pcap) return `${acctName(I.partner)} needs ${rp(I.pcap)} for its ${pc(I.pct,0)} stake and holds ${rp(pa.cash)}.`; }
   if(o.form==='PT'){ if(!o.kom) return 'Choose a commissioner. A PT needs at least one (UU 40/2007 Art. 108).'; if(o.kom==='P'&&c.board.some(b=>b.who==='P'&&b.role==='dir')) return 'You run the business as its director, so you cannot also be its commissioner. Pick someone else.'; }
   if(c.cash<I.fee) return `Not enough in ${coName(c)}'s account for the notary and ministry fees${I.appr?' and the KJPP appraisal':''}: ${rp(I.fee)} needed, ${rp(c.cash)} available.`;
@@ -234,7 +234,7 @@ function convertCo(c,o){
   if(I.partner&&!isExt(I.partner)){ acct(I.partner).cash-=I.pcap; }
   c.cash+=I.pcap;
   const shares=Math.max(1,Math.round(I.total/parVal()));
-  if(I.ptp) c.own={P:shares};
+  if(I.ptp||!I.partner) c.own={P:shares};
   else { c.own={P:Math.round(shares*(1-I.pct))}; c.own[I.partner]=(c.own[I.partner]||0)+shares-c.own.P; }
   c.shares=shares; c.paidIn=I.total; c.retained=0; c.reserve=0; c.form=o.form; c.founded=S.h; c.rups=c.rups||RUPS_DEF();
   if(o.name&&o.name.trim()) c.name=o.name.trim();
@@ -248,18 +248,18 @@ function convertCo(c,o){
 function convertModal(cid){
   const c=acct(cid); if(!c||(c.form!=='UD'&&c.form!=='CV')) return;
   const targets=S.C.filter(t=>t!==c&&(t.form==='PT'||t.form==='PTP')&&t.own.P>0);
-  const st={mode:'new',form:'PT',name:c.name,partner:'F',pct:1,kom:'',target:targets[0]?.id||''};
+  const st={mode:'new',form:'PT',name:c.name,partner:'NONE',pct:1,kom:'',target:targets[0]?.id||''};
   const draw=el=>{
     const body=el.querySelector('#cv-body'), I=convInfo(c,st), chk=convertCheck(c,st), h=S.h;
     const tmp={id:c.id,reg:c.reg,hired:c.hired||[],level:sizeOf(I.total||I.eq,turnover12(c),h)}, kc=candidates(tmp,'kom');
     const candOpt=(x,sel)=>`<option value="${x.key}" ${sel===x.key?'selected':''}>${x.src==='pro'?'Professional':'Appointee'} · ${esc(x.name)}, ${esc(x.bg.toLowerCase())} · skill ${x.skill} · ${rp(x.sal)}/mo${x.fee?' + fee '+rp(x.fee):''}</option>`;
-    const partners=[...extPartners(c.reg),...S.C.filter(x=>x.form==='PT'&&x!==c).map(x=>x.id)];
+    const partners=['NONE',...extPartners(c.reg),...S.C.filter(x=>x.form==='PT'&&x!==c).map(x=>x.id)];
     body.innerHTML=`<p class="note">${esc(coName(c))} is a ${c.form==='UD'?'department enterprise: the state carries its debts':'public corporation wholly owned by the state'}. Turning it into a PT moves the whole running business across at once: every unit, the bank account, deposito, bonds, shares, loans, teams and divisions. ${I.appr?`At ${rp(I.nonCash)} of non-cash assets, the notary needs an independent KJPP appraisal (${rp(kjppFee(h))}).`:`With ${rp(I.nonCash)} of non-cash assets it is small enough for the notary to take the values from its books, so no KJPP appraisal is needed (simplified: the game requires one above ${rp(kjppLimit(h))}).`}</p>
       <div class="biz-pick" role="group" aria-label="How"><button type="button" data-mode="new" aria-pressed="${st.mode==='new'}"><b>Convert into a new PT</b><span>Same business and history, new legal form. Keeps its name if you like.</span></button><button type="button" data-mode="into" aria-pressed="${st.mode==='into'}" ${targets.length?'':'disabled'}><b>Put it into an existing PT</b><span>${targets.length?'Inbreng of the whole business; you get new shares in that PT and the ${c.form} closes.':'You have no PT yet.'}</span></button></div>
       ${st.mode==='new'?`
         <div class="fields"><label class="f">Name<input type="text" id="cv-name" maxlength="40" value="${esc(st.name)}"></label>
         ${h>=H_PTP&&c.form==='UD'?`<label class="f">Legal form<select id="cv-form"><option value="PT" ${st.form==='PT'?'selected':''}>PT</option><option value="PTP" ${st.form==='PTP'?'selected':''}>PT Perorangan</option></select></label>`:''}</div>
-        ${st.form==='PT'?`<div class="fields"><label class="f">Second shareholder<select id="cv-partner">${partners.map(p=>`<option value="${p}" ${p===st.partner?'selected':''}>${esc(isExt(p)?extName(p):p==='P'?'The state directly':coName(acct(p)))}</option>`).join('')}</select></label><label class="f">Their share (%)<input type="number" id="cv-pct" min="1" max="49" value="${st.pct}"></label></div>`:c.form==='CV'?`<p class="note">Your family partner keeps their ${pc(I.pct,0)} as shares in the PT.</p>`:''}
+        ${st.form==='PT'?`<div class="fields"><label class="f">Second shareholder<select id="cv-partner">${partners.map(p=>`<option value="${p}" ${p===st.partner?'selected':''}>${esc(p==='NONE'?'None: 100% state-owned':isExt(p)?extName(p):p==='P'?'The state directly':coName(acct(p)))}</option>`).join('')}</select></label>${st.partner==='NONE'?'':`<label class="f">Their share (%)<input type="number" id="cv-pct" min="1" max="49" value="${st.pct}"></label>`}</div>`:c.form==='CV'?`<p class="note">Your family partner keeps their ${pc(I.pct,0)} as shares in the PT.</p>`:''}
         ${st.form==='PT'?`<label class="f">Komisaris<select id="cv-kom"><option value="">Choose…</option><option value="P" ${st.kom==='P'?'selected':''}>Me, ${esc(S.name)}</option><option value="MOM" ${st.kom==='MOM'?'selected':''}>${esc(momName(c.id))}, finance-ministry official · skill 40 · unpaid</option>${kc.map(x=>candOpt(x,st.kom)).join('')}</select></label><p class="note">The current ${c.board.filter(b=>b.role==='dir').map(b=>b.who==='P'?'director (you)':b.name).join(', ')} becomes the Direktur Utama.</p>`:''}
         <div class="rows">
           <div class="row"><span class="k">Net assets moving in</span><span class="v">${rp(I.eq)}</span></div>

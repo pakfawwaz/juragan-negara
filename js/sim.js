@@ -434,7 +434,8 @@ function foundCompany(o){
   const cap=+o.capital||0; if(cap<=0) return 'Enter the capital you put in.';
   let pct=0, partner=null;
   if(o.form==='CV'){ pct=0; partner=null; }
-  if(o.form==='PT'){ pct=clamp((+o.pct||1)/100,0.01,0.49); partner=o.partner||'F'; if(partner===o.owner) return 'The two founders must be different.'; }
+  if(o.form==='PT'&&o.partner==='NONE'){ if(o.owner!=='P') return 'Only a Persero founded by the state itself can have a single shareholder. A subsidiary needs a second shareholder, even a 1% one.'; pct=0; partner=null; }
+  else if(o.form==='PT'){ pct=clamp((+o.pct||1)/100,0.01,0.49); partner=o.partner||'F'; if(partner===o.owner) return 'The two founders must be different.'; }
   const total=cap/(1-pct), pcap=total-cap;
   if(o.form==='PT' && total<law.minPaid) return `Paid-up capital must be at least ${rp(law.minPaid,true)} under ${law.law}.`;
   const tmp={id:'C'+S.nid,reg:o.reg,hired:[],level:sizeOf(total,0,h)};

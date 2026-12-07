@@ -416,20 +416,21 @@ function foundModal(parent){
   const h=S.h, law=lawPT(h);
   const owners=[{id:'P'},...S.C.filter(c=>c.form==='PT'||c.form==='DP')];
   const home=parent?acct(parent).reg:S.home;
-  const st={form: parent?'PT':'CV', owner: parent||'P', reg:home, p:REG[home].prov, name:'', cap:null, pct:null, partner:'F', dir:'', kom:''};
+  const st={form: parent?'PT':'CV', owner: parent||'P', reg:home, p:REG[home].prov, name:'', cap:null, pct:null, partner:parent?'F':'NONE', dir:'', kom:''};
   const draw=(el)=>{
     const f=st.form, own=st.owner, isPT=f==='PT'||f==='PTP', r=REG[st.reg];
     const body=el.querySelector('#fm-body');
     const forms=(own==='P'&&h<H_BUMN03?['UD']:[]).concat(own==='P'?['CV']:[],['PT']); if(!forms.includes(f)){ st.form='PT'; st.cap=null; st.pct=null; return draw(el); }
-    const partnerOpts=[...extPartners(st.reg),...(own!=='P'?['P']:[]),...S.C.filter(c=>c.form==='PT'&&c.id!==own).map(c=>c.id)]; if(!partnerOpts.includes(st.partner)) st.partner='F';
+    const partnerOpts=[...(own==='P'?['NONE']:[]),...extPartners(st.reg),...(own!=='P'?['P']:[]),...S.C.filter(c=>c.form==='PT'&&c.id!==own).map(c=>c.id)]; if(!partnerOpts.includes(st.partner)) st.partner=partnerOpts[0];
+    const solo=st.partner==='NONE', pctOf=()=>solo?0:clamp(st.pct/100,0,0.49);
     const candOpt=(x,sel)=>`<option value="${x.key}" ${sel===x.key?'selected':''}>${x.src==='pro'?'Professional':'Appointee'} · ${esc(x.name)}, ${esc(x.bg.toLowerCase())} · skill ${x.skill} · ${refBand(x.integ)[0].toLowerCase()} · ${rp(x.sal)}/mo${x.fee?' + fee '+rp(x.fee):''}</option>`;
     const dirLabel=isPT?'Direktur Utama':f==='CV'?'Direktur Utama of the '+FORMS.CV.short:'Kepala Perjan';
     if(st.cap==null) st.cap=Math.max(law.minPaid,rmoney((f==='PT'?25e9:15e9)*cpi(h)/cpi(H2005),1e6));
     if(st.pct==null) st.pct=f==='PT'?10:0;
-    const capT=f==='PT'?st.cap/(1-clamp(st.pct/100,0,0.49)):st.cap, tmp={id:'C'+S.nid,reg:st.reg,hired:[],level:sizeOf(capT,0,h)}, dc=candidates(tmp,'dir'), kc=candidates(tmp,'kom');
+    const capT=f==='PT'?st.cap/(1-pctOf()):st.cap, tmp={id:'C'+S.nid,reg:st.reg,hired:[],level:sizeOf(capT,0,h)}, dc=candidates(tmp,'dir'), kc=candidates(tmp,'kom');
     body.innerHTML=`
       <label class="f">Owner<select id="fm-owner">${owners.map(o=>`<option value="${o.id}" ${o.id===own?'selected':''}>${esc(acctName(o.id))} · account ${rp(acct(o.id).cash)}</option>`).join('')}</select></label>
-      <div class="biz-pick" role="group" aria-label="Legal form">${forms.map(k=>`<button type="button" data-form="${k}" aria-pressed="${k===f}"><b>${k==='PT'?'Persero':FORMS[k].short}</b><span>${{UD:'Run by a department. Untaxed, no own liability.',CV:'Public corporation, wholly state-owned.',PT:'Limited company. Second founder allowed.'}[k]}</span></button>`).join('')}</div>
+      <div class="biz-pick" role="group" aria-label="Legal form">${forms.map(k=>`<button type="button" data-form="${k}" aria-pressed="${k===f}"><b>${k==='PT'?'Persero':FORMS[k].short}</b><span>${{UD:'Run by a department. Untaxed, no own liability.',CV:'Public corporation, wholly state-owned.',PT:'Limited company. 100% state or with a second founder.'}[k]}</span></button>`).join('')}</div>
       <label class="f">Name<input type="text" id="fm-name" maxlength="40" value="${esc(st.name)}" placeholder="${f==='UD'?'Pengangkutan Negara':f==='CV'?'Industri Kertas':'Aneka Tambang'}"></label>
       <div class="eyebrow">Domicile (registered office)</div>
       <div class="fields">
@@ -439,7 +440,7 @@ function foundModal(parent){
       <p class="note">${esc(TYPE_N[r.type])} · ${st.reg===S.home?'the ministry office':NF.format(km(S.home,st.reg))+' km from the ministry: harder to supervise'} · UMR ${rp(umr(st.reg,h),true)} · specialties: ${specChips(r)}. Business units are monitored from here.</p>
       <div class="fields">
         <label class="f">State capital (from ${own==='P'?'Kas Negara':'the parent'})<input type="number" id="fm-cap" min="0" step="any" value="${st.cap}"></label>
-        ${f==='PT'?`<label class="f">Second founder<select id="fm-partner">${partnerOpts.map(p=>`<option value="${p}" ${p===st.partner?'selected':''}>${esc(acctName(p))}</option>`).join('')}</select></label><label class="f">Their share (%)<input type="number" id="fm-pct" min="1" max="49" value="${st.pct}"></label>`:''}
+        ${f==='PT'?`<label class="f">Second founder<select id="fm-partner">${partnerOpts.map(p=>`<option value="${p}" ${p===st.partner?'selected':''}>${esc(p==='NONE'?'None: 100% state-owned':acctName(p))}</option>`).join('')}</select></label>${solo?'':`<label class="f">Their share (%)<input type="number" id="fm-pct" min="1" max="49" value="${st.pct}"></label>`}`:''}
       </div>
       <div class="eyebrow">${isPT?'Direksi & dewan komisaris':'Management'}</div>
       <label class="f">${dirLabel}<select id="fm-dir"><option value="">Choose…</option><option value="P" ${st.dir==='P'?'selected':''}>Me, ${esc(S.name)}, ex officio</option>${dc.map(x=>candOpt(x,st.dir)).join('')}</select></label>
@@ -452,7 +453,7 @@ function foundModal(parent){
     const keep=()=>{ st.name=body.querySelector('#fm-name').value; st.cap=+body.querySelector('#fm-cap').value||0; const p=body.querySelector('#fm-pct'); if(p) st.pct=+p.value||0; const pa=body.querySelector('#fm-partner'); if(pa) st.partner=pa.value; st.dir=body.querySelector('#fm-dir').value; const k=body.querySelector('#fm-kom'); if(k) st.kom=k.value; };
     const chk=()=>{
       keep();
-      const pct=clamp(st.pct/100,0,0.49), fee=formFee(f,h), src=acct(own), need=st.cap+fee, total=f==='PT'?st.cap/(1-pct):st.cap;
+      const pct=st.partner==='NONE'?0:clamp(st.pct/100,0,0.49), fee=formFee(f,h), src=acct(own), need=st.cap+fee, total=f==='PT'?st.cap/(1-pct):st.cap;
       const hf=[st.dir&&dc.find(x=>x.key===st.dir),f==='PT'&&st.kom&&kc.find(x=>x.key===st.kom)].reduce((s,x)=>s+(x?x.fee:0),0);
       const probs=[];
       if(own!=='P'&&f!=='PT') probs.push(`A ${FORMS[f].short} belongs to the state directly. Subsidiaries must be PTs.`);
@@ -474,6 +475,7 @@ function foundModal(parent){
     body.querySelector('#fm-reg').onchange=e=>{ keep(); st.reg=e.target.value; draw(el); };
     body.querySelector('#fm-cap').addEventListener('change',()=>{ keep(); draw(el); });
     body.querySelector('#fm-pct')?.addEventListener('change',()=>{ keep(); draw(el); });
+    body.querySelector('#fm-partner')?.addEventListener('change',()=>{ keep(); draw(el); });
     body.querySelector('#fm-go').onclick=()=>{
       keep();
       const o={form:st.form,owner:st.owner,name:st.name,capital:st.cap,pct:st.pct,partner:st.partner,reg:st.reg,dir:st.dir,kom:st.kom};

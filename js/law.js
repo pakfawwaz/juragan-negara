@@ -10,11 +10,11 @@ function exName(h){ return keyH(h)<19770810?'Bursa Efek Jakarta (old board, PPUE
 const H_PN=hK(19600101), H_UU9=hK(19690801), H_UU1=hK(19960307), H_BUMN03=hK(20030619), H_MBUMN=hK(19980316);
 const kNow=()=>keyH((typeof S!=='undefined'&&S)?S.h:hK(19590102));
 function lawPT(h){
-  if(h<H_UU9) return {law:'KUHD Art. 36–56 (the colonial commercial code) and ICW for state capital', minAuth:0, minPaid:0, founders:2, note:'A state PT (NV) is founded by notarial deed under the old commercial code. The state\'s stake is capital separated from the budget; a second founder can be a regional government, a foreign state or another state company.'};
+  if(h<H_UU9) return {law:'KUHD Art. 36–56 (the colonial commercial code) and ICW for state capital', minAuth:0, minPaid:0, founders:2, note:'A state PT (NV) is founded by notarial deed under the old commercial code. The state\'s stake is capital separated from the budget. The state can hold every share; a second founder can be a regional government, a foreign state or another state company.'};
   if(h<H_UU1) return {law:'UU 9/1969 and PP 12/1969 on the Persero · KUHD', minAuth:0, minPaid:0, founders:2, note:'A Persero is a PT whose shares are held wholly or mostly (at least 51%) by the state, founded by PP and notarial deed. The minister of finance holds the state\'s shares.'};
-  if(h<H_UU40) return {law:'UU No. 1/1995 tentang Perseroan Terbatas'+(h>=H_BUMN03?' · UU 19/2003 tentang BUMN':''), minAuth:20e6, minPaid:5e6, founders:2, note:'Authorised capital ≥ Rp 20 juta, at least 25% paid up. Minimum two founders; the state keeps at least 51% of a Persero.'};
-  if(h<H_CIPTA) return {law:'UU No. 40/2007 tentang PT · UU 19/2003 tentang BUMN', minAuth:50e6, minPaid:12.5e6, founders:2, note:'Authorised capital ≥ Rp 50 juta, at least 25% paid up. Minimum two founders; the state keeps at least 51% of a Persero. 20% statutory reserve before full dividend payout (Art. 70).'};
-  return {law:'UU 40/2007 as amended by UU 11/2020 (Cipta Kerja) · UU 19/2003 tentang BUMN', minAuth:0, minPaid:0, founders:2, note:'Capital set by the founders. Minimum two founders; the state keeps at least 51% of a Persero.'};
+  if(h<H_UU40) return {law:'UU No. 1/1995 tentang Perseroan Terbatas'+(h>=H_BUMN03?' · UU 19/2003 tentang BUMN':''), minAuth:20e6, minPaid:5e6, founders:2, note:'Authorised capital ≥ Rp 20 juta, at least 25% paid up. Minimum two founders, except a Persero whose shares are all held by the state; the state keeps at least 51% of a Persero.'};
+  if(h<H_CIPTA) return {law:'UU No. 40/2007 tentang PT · UU 19/2003 tentang BUMN', minAuth:50e6, minPaid:12.5e6, founders:2, note:'Authorised capital ≥ Rp 50 juta, at least 25% paid up. Minimum two founders, except a Persero wholly owned by the state (Art. 7(7)); the state keeps at least 51% of a Persero. 20% statutory reserve before full dividend payout (Art. 70).'};
+  return {law:'UU 40/2007 as amended by UU 11/2020 (Cipta Kerja) · UU 19/2003 tentang BUMN', minAuth:0, minPaid:0, founders:2, note:'Capital set by the founders. Minimum two founders, except a Persero wholly owned by the state (Art. 7(7)); the state keeps at least 51% of a Persero.'};
 }
 const FORMS={
   UD:{get n(){ return kNow()<19690801?'Djawatan (department enterprise, IBW 1927)':'Perusahaan Jawatan (Perjan)'; }, get short(){ return kNow()<19690801?'Djawatan':'Perjan'; }, fee:0.5e6, legal:false},
@@ -23,7 +23,7 @@ const FORMS={
   PT:{n:'Perusahaan Perseroan (PT Persero)', short:'PT', fee:8e6, legal:true},
   PTP:{n:'PT Perorangan', short:'PT', fee:0, legal:true},
 };
-const FORM_BLURB={UD:'A department-run enterprise. No separate legal entity: the ministry carries its debts and its surplus goes straight to the treasury, untaxed.',CV:'A public-service corporation wholly owned by the state. Separate legal entity, capital not split into shares, pays corporate tax.',PT:'A limited company with at least 51% state shares. A second founder can be a foreign state, a regional government or another BUMN. Can own subsidiaries and list on the exchange.'};
+const FORM_BLURB={UD:'A department-run enterprise. No separate legal entity: the ministry carries its debts and its surplus goes straight to the treasury, untaxed.',CV:'A public-service corporation wholly owned by the state. Separate legal entity, capital not split into shares, pays corporate tax.',PT:'A limited company with at least 51% state shares. The state can hold all of them; a second founder can be a foreign state, a regional government or another BUMN. Can own subsidiaries and list on the exchange.'};
 function formFee(form,h){ if(form==='PTP') return 50000; return rmoney(FORMS[form].fee*cpi(h),1000); }
 function citRate(y){ return y<=2008?null : y===2009?0.28 : y<2020?0.25 : 0.22; }
 function cit(y,taxable,annualRev){
