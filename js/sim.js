@@ -176,6 +176,7 @@ function monthClose(y,m){
     }
     lifeEvents(c);
     for(const f of allPeople(c)){ const b=f.p; if(b.src==='pro'&&b.mkt>0&&b.sal<0.8*b.mkt&&rnd()<0.25*(1-0.6*fnScore(c,'hr')/100)){ removePerson(c,f); logm(`${b.name} resigned from ${coName(c)}: ${rp(b.sal)} a month is well below the ${rp(b.mkt)} the market pays.`,'bad'); toast('Resignation',`${b.name} left ${coName(c)} over pay.`); S.dirty=true; } }
+    autoBoard(c);
     const G=gov(c);
     const fin=fnScore(c,'fin');
     for(const f of allPeople(c)){

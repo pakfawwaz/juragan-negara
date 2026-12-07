@@ -135,6 +135,36 @@ function retireChance(p,f,age){ if(f.where!=='board') return age>=pensionAge(S.h
   const [a,b]=p.role==='kom'?[65,72]:[60,66]; return age<a?0:age<b?0.012:0.08; }
 // Monthly mortality: a Gompertz curve (about 0,3% a year at 40, 1,5% at 60, 5% at 75), higher in earlier decades.
 function deathChance(age){ const y=yearOf(S.h), era=y<1970?2:y<1990?1.5:y<2010?1.2:1; return Math.min(0.5,0.00012*Math.exp(0.0805*age)*era)/12; }
+/* ---------- Automatic board appointments */
+// Minimum reference band, and the share of professionals (versus political appointees) the board should have.
+const REC_MIN={clean:80,mixed:60,any:0}, REC_N={clean:'Clean record',mixed:'Mixed references or better',any:'Any record'};
+const AB_DEF=()=>({on:false,rec:'mixed',pro:50});
+// Seats filled automatically: the smallest board the size class expects (as in Needs attention), at least one director.
+function boardTarget(c){ const Z=SZ(c); return {dir:Math.max(1,Math.ceil(Z.dirs/2)),kom:hasSupervisors(c)?Math.max(c.form==='PT'?1:0,Math.ceil(Z.koms/2)):0}; }
+function autoBoard(c){ const A=c.ab; if(!A||!A.on) return;
+  const T=boardTarget(c), out=[], miss=[];
+  for(const role of ['dir','kom']){
+    while(c.board.filter(b=>b.role===role).length<T[role]&&!capErr(c,role)){
+      const X=c.board.filter(b=>b.who==='X'), np=X.filter(b=>b.src==='pro').length, tgt=A.pro/100;
+      // Take the kind that brings the board's professional share closest to the target.
+      const wantPro=Math.abs((np+1)/(X.length+1)-tgt)<=Math.abs(np/(X.length+1)-tgt);
+      const ok=candidates(c,role).filter(x=>x.integ>=REC_MIN[A.rec]&&c.cash>=x.fee), best=src=>ok.filter(x=>x.src===src).sort((a,b)=>b.skill-a.skill)[0];
+      const x=best(wantPro?'pro':'fam')||best(wantPro?'fam':'pro');
+      if(!x){ miss.push(role==='dir'?dirWord(c):komWord(c)); break; }
+      if(x.fee){ c.cash-=x.fee; book(c,'opex',x.fee); }
+      const p={id:nid('B'),who:'X',role,src:x.src,name:x.name,bg:x.bg,skill:x.skill,integ:x.integ,sal:x.sal,mkt:x.src==='pro'?x.sal:0,since:S.h};
+      if(role==='dir'&&!c.board.some(b=>b.role==='dir')) p.fn='ceo';
+      c.board.push(p); (c.hired||(c.hired=[])).push(x.key);
+      out.push(`${x.name} (${x.src==='pro'?'professional':'political appointee'}, skill ${x.skill}, ${refBand(x.integ)[0].toLowerCase()}) as ${titleOf(c,p)} at ${rp(x.sal)} a month${x.fee?`, fee ${rp(x.fee)}`:''}`);
+    } }
+  if(out.length){ logm(`${coName(c)} automatically appointed ${out.join('; ')}.`,'good'); S.dirty=true; }
+  if(miss.length&&(c.abWarn??-Infinity)<S.h-24*180){ c.abWarn=S.h; logm(`${coName(c)}: no candidate this month meets the minimum record (${REC_N[A.rec].toLowerCase()}) and fits the company's cash for a ${miss.join(' or ')}. The seat stays empty.`,'bad'); }
+}
+Object.assign(CHG,{
+  abon:(d,el)=>{ const c=acct(d.id); c.ab=c.ab||AB_DEF(); c.ab.on=el.checked; logm(`${coName(c)}: automatic board appointments ${el.checked?'on':'off'}.`); render(); },
+  abrec:(d,el)=>{ const c=acct(d.id); c.ab=c.ab||AB_DEF(); c.ab.rec=el.value; render(); },
+  abpro:(d,el)=>{ const c=acct(d.id); c.ab=c.ab||AB_DEF(); c.ab.pro=clamp(Math.round(+el.value||0),0,100); render(); },
+});
 function lifeEvents(c){
   for(const f of allPeople(c)){ const p=f.p, age=ageOf(p,f), title=personTitle(c,f), board=f.where==='board';
     const after=board?' The seat stays empty until you appoint someone.':' A successor is recruited automatically.';
@@ -468,7 +498,7 @@ function outModal(cid,j){
 function personRow(c,f,extra){
   const p=f.p, self=p.who==='P', rb=refBand(p.integ);
   return `<tr><td><b>${esc(personTitle(c,f))}</b>${extra||''}</td><td>${esc(self?S.name+' (you)':p.name)}<div class="muted" style="font-size:.75rem">${self?(p.role==='dir'?'Shared across every company you direct'+(c.reg!==S.home?`, and ${NF.format(km(S.home,c.reg))} km from your home`:''):'Owner oversight'):`${esc(p.bg)} · age ${ageOf(p,f)}${f.where!=='board'?` (retires at ${pensionAge(S.h)})`:''}`}</div></td>
-    <td><span class="chip ${p.src==='pro'?'':'acc'}">${self?'You':p.src==='pro'?'Professional':'Family'}</span></td>
+    <td><span class="chip ${p.src==='pro'?'':'acc'}">${self?'You':p.src==='pro'?'Professional':'Political'}</span></td>
     <td class="n">${self&&p.role==='dir'?L(()=>String(skillOf(p,c))):self?'70':p.skill}</td><td>${self?'—':`<span class="chip ${rb[1]}">${rb[0]}</span>`}</td>
     <td class="n">${self?L(()=>rp(c.dir)):`<span style="display:inline-flex;gap:6px;align-items:center"><input type="number" id="bs-${p.id}" min="0" step="any" value="${p.sal}" style="width:130px" aria-label="Monthly pay for ${esc(p.name)}"><button class="btn sm" data-act="bsal" data-id="${c.id}" data-b="${p.id}">Set</button></span>${p.mkt>0?`<div class="muted" style="font-size:.72rem;margin-top:2px">${p.sal<0.8*p.mkt?'<span class="down">Underpaid · </span>':''}market ${rp(p.mkt)}</div>`:''}`}</td>
     <td><button class="btn sm ${self?'':'bad'}" data-act="fire" data-id="${c.id}" data-b="${p.id}">${self?'Step down':'Dismiss'}</button></td></tr>`;
@@ -508,6 +538,13 @@ function orgPanel(c){
         ${canKom?`<button class="btn sm" data-act="hire" data-id="${c.id}" data-v="kom">Hire a ${komN}</button>`:''}
         ${me?'':`<button class="btn sm" data-act="join" data-id="${c.id}" data-v="dir">Join as ${dirWord(c)}</button>${canKom?`<button class="btn sm" data-act="join" data-id="${c.id}" data-v="kom">Join as ${komN}</button>`:''}`}
       </div>
+      ${(()=>{ const A=c.ab||AB_DEF(), T=boardTarget(c); return `<div class="eyebrow" style="margin-top:10px">Automatic appointments</div>
+      <div class="fields" style="align-items:flex-end">
+        <label class="check"><input type="checkbox" data-chg="abon" data-id="${c.id}" ${A.on?'checked':''}> Fill empty seats automatically</label>
+        <label class="f">Minimum record<select data-chg="abrec" data-id="${c.id}">${Object.entries(REC_N).map(([k,n])=>`<option value="${k}" ${A.rec===k?'selected':''}>${n}</option>`).join('')}</select></label>
+        <label class="f">Professionals (%)<input type="number" data-chg="abpro" data-id="${c.id}" min="0" max="100" step="10" value="${A.pro}" style="width:90px"></label>
+      </div>
+      <p class="note">On the 1st of each month, empty seats up to ${T.dir} ${T.dir>1?dirWord(c,true):dirWord(c)}${T.kom?` and ${T.kom} ${komWord(c,T.kom>1)}`:''} are filled from that month's candidates with at least the chosen record. Each pick keeps the board's share of professionals closest to ${A.pro}%; the rest are political appointees (no headhunter fee, usually less skilled). The most skilled eligible candidate is taken, and professionals' fees must fit in the company's account.</p>`; })()}
       ${me?`<div class="fields"><label class="f">Your pay from ${esc(coName(c))} / month<input type="number" id="dir-${c.id}" min="0" step="any" value="${c.dir}"></label><button class="btn" data-act="setdir" data-id="${c.id}">Set pay</button></div>
       <p class="note">Paid on the 25th with PPh 21 withheld (now ${L(()=>rp(pph21(S.h,c.dir)))} / month). It is a deductible cost for the company.</p>`:''}
     </div></section>

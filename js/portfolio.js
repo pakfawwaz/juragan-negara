@@ -76,7 +76,8 @@ function portfolioView(){
       <label class="f" style="font-size:.8rem">Payout ratio at the annual meeting<select id="bp-${k}">${[0,0.25,0.5,0.75,1].map(v=>`<option value="${v}" ${v===0.5?'selected':''}>${pc(v,0)}</option>`).join('')}</select></label>
       <button class="btn sm" data-act="bulkpay" data-v="${k}">Apply to cluster</button>
       <button class="btn sm ghost" data-act="bulkumr" data-v="${k}">UMR raises: all on</button>
-      <button class="btn sm ghost" data-act="bulkauto" data-v="${k}">Auto-approve meetings: all on</button></div>`;
+      <button class="btn sm ghost" data-act="bulkauto" data-v="${k}">Auto-approve meetings: all on</button>
+      <button class="btn sm ghost" data-act="bulkab" data-v="${k}">Auto-appoint board: all on</button></div>`;
   const tables=CLUSTERS.map(k=>{ const rows=clusterRows(k); if(!rows.length) return ''; const cl=S.sel.pc||(S.sel.pc={}), open=!!cl[k];
     const eq=rows.filter(r=>r.depth===0).reduce((s,r)=>s+equity(r.c),0), net=rows.reduce((s,r)=>s+lastNet(r.c),0);
     return `<section class="panel"><div class="panel-h"><button data-act="pctog" data-v="${k}" style="background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0"><h3>${open?'▾':'▸'} ${esc(clusterName(k))}</h3></button><span class="eyebrow">${rows.length} companies · equity ${rp(eq)} · last month <span class="${net<0?'down':'up'}">${net<0?'':'+'}${rp(net)}</span></span></div>
@@ -100,6 +101,7 @@ Object.assign(ACT,{
   pctog:d=>{ const cl=S.sel.pc||(S.sel.pc={}); cl[d.v]=!cl[d.v]; render(); },
   bulkpay:d=>{ const v=+document.getElementById('bp-'+d.v).value, cs=clusterMembers(d.v); for(const c of cs){ c.rups=c.rups||RUPS_DEF(); c.rups.pay=v; } logm(`Payout ratio set to ${pc(v,0)} for ${cs.length} companies in ${clusterName(d.v)}.`); toast('Cluster policy',`${clusterName(d.v)}: payout ${pc(v,0)}`); render(); },
   bulkumr:d=>{ const cs=clusterMembers(d.v); for(const c of cs) c.autoUMR=true; logm(`Automatic UMR raises switched on for ${cs.length} companies in ${clusterName(d.v)}.`); render(); },
+  bulkab:d=>{ const cs=clusterMembers(d.v); for(const c of cs){ c.ab=c.ab||AB_DEF(); c.ab.on=true; } logm(`Automatic board appointments switched on for ${cs.length} companies in ${clusterName(d.v)}; each keeps its own minimum record and professional share (default: mixed references or better, 50%).`); render(); },
   bulkauto:d=>{ const cs=clusterMembers(d.v); for(const c of cs){ c.rups=c.rups||RUPS_DEF(); c.rups.auto=true; } logm(`Annual meetings approve automatically for ${cs.length} companies in ${clusterName(d.v)}.`); render(); },
 });
 Object.assign(CHG,{ csort:(d,el)=>{ S.sel.cs=el.value; render(); } });
