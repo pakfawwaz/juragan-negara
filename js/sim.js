@@ -93,7 +93,7 @@ function newDay(d){
   const k=kOf(d), day=d.getUTCDate(), m=d.getUTCMonth(), y=d.getUTCFullYear();
   if(k>END_KEY){ monthClose(y,m); yearClose(y-1); endGame('The historical record ends on 31 December 2024.'); return; }
   while(S.news<NEWS.length && NEWS[S.news][0]<=k){ const n=NEWS[S.news++]; logm(n[1],'news'); toast(fkey(n[0]),n[1]); }
-  while(S.histI<HIST.length && HIST[S.histI][0]<=k){ const e=HIST[S.histI++]; try{ e[1](); }catch(x){ console.error(x); } S.dirty=true; }
+  while(S.histI<HIST.length && HIST[S.histI][0]<=k){ const e=HIST[S.histI++]; runHist(e); S.dirty=true; }
   pmnDay();
   if(day===1){ monthClose(y,m); if(m===0){ yearClose(y-1); S.bench.fraudY=0; } }
   if(m===0&&day===1) newYearWages(y);

@@ -69,7 +69,12 @@ function mkCo(o){
   for(const u of c.units) if(BIZ[u.t].kind==='cycle') tryStart(c,u,true);
   return c;
 }
-const byHid=h=>S.C.find(c=>c.hid===h);
+// While a history event runs, a company whose legal form you changed yourself is left out: history no longer applies to it.
+let inHist=false; const histSkip=new Set();
+const byHid=h=>{ const c=S.C.find(c=>c.hid===h); if(!c||!inHist||!c.selfForm) return c;
+  if(!histSkip.has(c.id)){ histSkip.add(c.id); logm(`History moves on without ${coName(c)}: you already changed its legal form yourself, so the government's later plans for it do not apply.`,'news'); }
+  return undefined; };
+function runHist(e){ inHist=true; histSkip.clear(); try{ e[1](); }catch(x){ console.error(x); } finally{ inHist=false; } }
 
 /* ---------- January 1959: what the state holds after UU 86/1958 */
 const SEED=[

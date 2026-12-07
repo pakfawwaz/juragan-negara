@@ -247,7 +247,7 @@ function convertCo(c,o){
   const shares=Math.max(1,Math.round(I.total/parVal()));
   if(I.ptp||!I.partner) c.own={P:shares};
   else { c.own={P:Math.round(shares*(1-I.pct))}; c.own[I.partner]=(c.own[I.partner]||0)+shares-c.own.P; }
-  c.shares=shares; c.paidIn=I.total; c.retained=0; c.reserve=0; c.form=o.form; c.founded=S.h; c.rups=c.rups||RUPS_DEF();
+  c.shares=shares; c.paidIn=I.total; c.retained=0; c.reserve=0; c.form=o.form; c.founded=S.h; c.rups=c.rups||RUPS_DEF(); c.selfForm=true;
   if(o.name&&o.name.trim()) c.name=o.name.trim();
   c.board=c.board.filter(b=>b.role==='dir'); if(!c.board.length) c.board.push({id:nid('B'),who:'P',role:'dir',src:'self',skill:0,integ:100,sal:0,since:S.h});
   if(!c.board.some(b=>b.fn==='ceo')) c.board[0].fn='ceo';
@@ -316,7 +316,7 @@ function reformCo(c,to){
   const old=coName(c), fee=formFee(to,S.h), k=kNow();
   c.cash-=fee; book(c,'opex',fee);
   if(c.form==='PT'){ c.reserve=0; }
-  reform(c,to); updateLevel(c,true);
+  reform(c,to); updateLevel(c,true); c.selfForm=true;
   const why={UD:'It goes back under its department: no longer a legal entity, its surplus goes to the treasury and the department budget covers its deficits.',
     CV:k<19690801?'It becomes a legal entity with capital of its own, run under UU 19 Prp/1960, and pays corporate tax.':'It becomes a legal entity with capital of its own, set up to serve the public and still make a profit, and pays corporate tax.',
     PT:''}[to];
