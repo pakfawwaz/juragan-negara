@@ -174,6 +174,7 @@ function monthClose(y,m){
       { const m=um(u); m.cost+=ox+mc+dp; (u.mh||(u.mh=[])).push((m.rev-m.cost)); uNets[u.id]=[`${BIZ[u.t].n} · ${REG[u.reg].n}`,(m.rev-m.cost)]; if(u.mh.length>24) u.mh.shift(); u.m={rev:0,cost:0}; }
       u.mrev=0;
     }
+    lifeEvents(c);
     for(const f of allPeople(c)){ const b=f.p; if(b.src==='pro'&&b.mkt>0&&b.sal<0.8*b.mkt&&rnd()<0.25*(1-0.6*fnScore(c,'hr')/100)){ removePerson(c,f); logm(`${b.name} resigned from ${coName(c)}: ${rp(b.sal)} a month is well below the ${rp(b.mkt)} the market pays.`,'bad'); toast('Resignation',`${b.name} left ${coName(c)} over pay.`); S.dirty=true; } }
     const G=gov(c);
     const fin=fnScore(c,'fin');

@@ -119,6 +119,28 @@ function allPeople(c){ const out=[]; for(const b of c.board) if(b.who!=='P') out
 function findPerson(c,id){ return allPeople(c).find(f=>f.p.id===id)||(c.board.find(b=>b.id===id)?{p:c.board.find(b=>b.id===id),where:'board'}:null); }
 function removePerson(c,f){ if(f.where==='board') c.board.splice(c.board.indexOf(f.p),1); else if(f.where==='dept') f.dept.head=null; else f.div.head=null; }
 const personTitle=(c,f)=>f.where==='board'?titleOf(c,f.p):f.where==='dept'?headTitle(c,f.dept):`Kepala ${f.div.name}`;
+
+/* ---------- Age, retirement and death */
+// A stable 0..1 number from a person's id, so ages do not change between loads or renders.
+const idFrac=(s,salt)=>{ let x=2166136261^salt; for(let i=0;i<s.length;i++) x=Math.imul(x^s.charCodeAt(i),16777619); return ((x>>>0)%100000)/100000; };
+// Age when they joined: commissioners come late in a career, team and division heads earlier.
+const AGE_IN={dir:[38,56],kom:[45,64],head:[32,50]};
+function bornOf(p,f){ if(p.born==null){ const r=f.where==='board'?AGE_IN[p.role==='kom'?'kom':'dir']:AGE_IN.head, a=r[0]+idFrac(p.id||p.name||'x',7)*(r[1]-r[0]);
+  p.born=yearOf(p.since??S.h)+((dOf(p.since??S.h).getUTCMonth())/12)-a; } return p.born; }
+const ageOf=(p,f)=>Math.floor(yfrac(S.h)-bornOf(p,f));
+// Employees retire at the pension age: 55 until PP 45/2015, then 56 rising a year every three years from 2019.
+function pensionAge(h){ const y=yearOf(h); return y<2015?55:y<2019?56:Math.min(65,57+Math.floor((y-2019)/3)); }
+// Directors and commissioners have no fixed retirement age: the chance of stepping down rises from 60 and 65.
+function retireChance(p,f,age){ if(f.where!=='board') return age>=pensionAge(S.h)?1:0;
+  const [a,b]=p.role==='kom'?[65,72]:[60,66]; return age<a?0:age<b?0.012:0.08; }
+// Monthly mortality: a Gompertz curve (about 0,3% a year at 40, 1,5% at 60, 5% at 75), higher in earlier decades.
+function deathChance(age){ const y=yearOf(S.h), era=y<1970?2:y<1990?1.5:y<2010?1.2:1; return Math.min(0.5,0.00012*Math.exp(0.0805*age)*era)/12; }
+function lifeEvents(c){
+  for(const f of allPeople(c)){ const p=f.p, age=ageOf(p,f), title=personTitle(c,f), board=f.where==='board';
+    const after=board?' The seat stays empty until you appoint someone.':' A successor is recruited automatically.';
+    if(rnd()<deathChance(age)){ removePerson(c,f); logm(`${p.name}, ${title} of ${coName(c)}, has died at ${age}.${after}`,'bad'); toast('Death',`${p.name} (${title}, ${coName(c)}) has died.`); S.dirty=true; continue; }
+    if(rnd()<retireChance(p,f,age)){ removePerson(c,f); logm(`${p.name} retires as ${title} of ${coName(c)} at ${age}.${after}`,board?'bad':''); toast('Retirement',`${p.name} retires from ${coName(c)}.`); S.dirty=true; } }
+}
 const FRAUDW={kom:0.4,dir:1,vp:0.6,mgr:0.4,staff:0.2,divhead:0.6,dhead:0.5};
 function payReview(c,y){
   const P=c.pay||(c.pay=PAY_DEF()), inf=(INF[y-1]??2)/100, g=umr(c.reg,S.h)/Math.max(1,umr(c.reg,hOf(y-1,6,1)));
@@ -445,7 +467,7 @@ function outModal(cid,j){
 /* ---------- Organisation panel */
 function personRow(c,f,extra){
   const p=f.p, self=p.who==='P', rb=refBand(p.integ);
-  return `<tr><td><b>${esc(personTitle(c,f))}</b>${extra||''}</td><td>${esc(self?S.name+' (you)':p.name)}<div class="muted" style="font-size:.75rem">${self?(p.role==='dir'?'Shared across every company you direct'+(c.reg!==S.home?`, and ${NF.format(km(S.home,c.reg))} km from your home`:''):'Owner oversight'):esc(p.bg)}</div></td>
+  return `<tr><td><b>${esc(personTitle(c,f))}</b>${extra||''}</td><td>${esc(self?S.name+' (you)':p.name)}<div class="muted" style="font-size:.75rem">${self?(p.role==='dir'?'Shared across every company you direct'+(c.reg!==S.home?`, and ${NF.format(km(S.home,c.reg))} km from your home`:''):'Owner oversight'):`${esc(p.bg)} · age ${ageOf(p,f)}${f.where!=='board'?` (retires at ${pensionAge(S.h)})`:''}`}</div></td>
     <td><span class="chip ${p.src==='pro'?'':'acc'}">${self?'You':p.src==='pro'?'Professional':'Family'}</span></td>
     <td class="n">${self&&p.role==='dir'?L(()=>String(skillOf(p,c))):self?'70':p.skill}</td><td>${self?'—':`<span class="chip ${rb[1]}">${rb[0]}</span>`}</td>
     <td class="n">${self?L(()=>rp(c.dir)):`<span style="display:inline-flex;gap:6px;align-items:center"><input type="number" id="bs-${p.id}" min="0" step="any" value="${p.sal}" style="width:130px" aria-label="Monthly pay for ${esc(p.name)}"><button class="btn sm" data-act="bsal" data-id="${c.id}" data-b="${p.id}">Set</button></span>${p.mkt>0?`<div class="muted" style="font-size:.72rem;margin-top:2px">${p.sal<0.8*p.mkt?'<span class="down">Underpaid · </span>':''}market ${rp(p.mkt)}</div>`:''}`}</td>
@@ -478,7 +500,7 @@ function orgPanel(c){
           <div class="row"><span class="k">Effect on output</span>${L(()=>'× '+mgmtF(c).toFixed(2).replace('.',','),'span','v')}</div></div>
         <div class="rows"><div class="row"><span class="k">Governance score</span>${L(()=>String(gov(c)),'span','v')}</div>
           <div class="row"><span class="k">Head-office monitoring discount</span>${L(()=>pc(0.35*mgmt(c)/100,0),'span','v')}</div></div>
-        <p class="note">Directors raise output and cut leakage. Commissioners catch fraud. Pay is set by RUPS resolution: underpaid people are likelier to skim, and professionals under 80% of market rate may resign.</p>
+        <p class="note">Directors raise output and cut leakage. Commissioners catch fraud. Pay is set by RUPS resolution: underpaid people are likelier to skim, and professionals under 80% of market rate may resign. People also age: directors may step down from 60 and commissioners from 65, team and division heads retire at the pension age, and anyone can die. An empty board seat stays empty until you fill it.</p>
       </div>
       ${c.board.length?`<div class="tbl-wrap"><table>${th}<tbody>${c.board.map(b=>personRow(c,{p:b,where:'board'},b.role==='dir'?fnSel(b):'')).join('')}</tbody></table></div>`:'<p class="note warn">Nobody is running this company. Output and oversight suffer.</p>'}
       <div class="btns">
