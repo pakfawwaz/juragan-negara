@@ -101,7 +101,7 @@ Object.assign(ACT,{
   pctog:d=>{ const cl=S.sel.pc||(S.sel.pc={}); cl[d.v]=!cl[d.v]; render(); },
   bulkpay:d=>{ const v=+document.getElementById('bp-'+d.v).value, cs=clusterMembers(d.v); for(const c of cs){ c.rups=c.rups||RUPS_DEF(); c.rups.pay=v; } logm(`Payout ratio set to ${pc(v,0)} for ${cs.length} companies in ${clusterName(d.v)}.`); toast('Cluster policy',`${clusterName(d.v)}: payout ${pc(v,0)}`); render(); },
   bulkumr:d=>{ const cs=clusterMembers(d.v); for(const c of cs) c.autoUMR=true; logm(`Automatic UMR raises switched on for ${cs.length} companies in ${clusterName(d.v)}.`); render(); },
-  bulkab:d=>{ const cs=clusterMembers(d.v); for(const c of cs){ c.ab=c.ab||AB_DEF(); c.ab.on=true; } logm(`Automatic board appointments switched on for ${cs.length} companies in ${clusterName(d.v)}; each keeps its own minimum record and professional share (default: mixed references or better, 50%).`); render(); },
+  bulkab:d=>{ const cs=clusterMembers(d.v); for(const c of cs) abOwn(c).on=true; logm(`Automatic board appointments switched on for ${cs.length} companies in ${clusterName(d.v)}; each now has its own settings, starting from its Pembinaan class policy for minimum record and professional share.`); render(); },
   bulkauto:d=>{ const cs=clusterMembers(d.v); for(const c of cs){ c.rups=c.rups||RUPS_DEF(); c.rups.auto=true; } logm(`Annual meetings approve automatically for ${cs.length} companies in ${clusterName(d.v)}.`); render(); },
 });
 Object.assign(CHG,{ csort:(d,el)=>{ S.sel.cs=el.value; render(); } });

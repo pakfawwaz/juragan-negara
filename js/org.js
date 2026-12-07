@@ -141,7 +141,7 @@ const REC_MIN={clean:80,mixed:60,any:0}, REC_N={clean:'Clean record',mixed:'Mixe
 const AB_DEF=()=>({on:false,rec:'mixed',pro:50});
 // Seats filled automatically: the smallest board the size class expects (as in Needs attention), at least one director.
 function boardTarget(c){ const Z=SZ(c); return {dir:Math.max(1,Math.ceil(Z.dirs/2)),kom:hasSupervisors(c)?Math.max(c.form==='PT'?1:0,Math.ceil(Z.koms/2)):0}; }
-function autoBoard(c){ const A=c.ab; if(!A||!A.on) return;
+function autoBoard(c){ const A=abOf(c); if(!A||!A.on) return;
   const T=boardTarget(c), out=[], miss=[];
   for(const role of ['dir','kom']){
     while(c.board.filter(b=>b.role===role).length<T[role]&&!capErr(c,role)){
@@ -161,9 +161,10 @@ function autoBoard(c){ const A=c.ab; if(!A||!A.on) return;
   if(miss.length&&(c.abWarn??-Infinity)<S.h-24*180){ c.abWarn=S.h; logm(`${coName(c)}: no candidate this month meets the minimum record (${REC_N[A.rec].toLowerCase()}) and fits the company's cash for a ${miss.join(' or ')}. The seat stays empty.`,'bad'); }
 }
 Object.assign(CHG,{
-  abon:(d,el)=>{ const c=acct(d.id); c.ab=c.ab||AB_DEF(); c.ab.on=el.checked; logm(`${coName(c)}: automatic board appointments ${el.checked?'on':'off'}.`); render(); },
-  abrec:(d,el)=>{ const c=acct(d.id); c.ab=c.ab||AB_DEF(); c.ab.rec=el.value; render(); },
-  abpro:(d,el)=>{ const c=acct(d.id); c.ab=c.ab||AB_DEF(); c.ab.pro=clamp(Math.round(+el.value||0),0,100); render(); },
+  // A hand change here gives the company its own settings, starting from its class policy.
+  abon:(d,el)=>{ const c=acct(d.id), A=abOwn(c); A.on=el.checked; logm(`${coName(c)}: automatic board appointments ${el.checked?'on':'off'} (own settings, not the Pembinaan policy).`); render(); },
+  abrec:(d,el)=>{ const c=acct(d.id); abOwn(c).rec=el.value; render(); },
+  abpro:(d,el)=>{ const c=acct(d.id); abOwn(c).pro=clamp(Math.round(+el.value||0),0,100); render(); },
 });
 function lifeEvents(c){
   for(const f of allPeople(c)){ const p=f.p, age=ageOf(p,f), title=personTitle(c,f), board=f.where==='board';
@@ -408,7 +409,7 @@ function deptModal(cid,did){
       <div class="btns"><button class="btn pri" id="dp-go">${d?'Save changes':'Set up the team'}</button><button class="btn" data-act="close">Cancel</button></div>`;
     body.querySelector('#dp-name').oninput=e=>{ st.name=e.target.value; st.touched=true; };
     body.querySelectorAll('[data-j]').forEach(x=>x.onchange=()=>{ st.jobs=[...body.querySelectorAll('[data-j]:checked')].map(y=>y.dataset.j); st.name=body.querySelector('#dp-name').value; draw(el); });
-    body.querySelector('#dp-go').onclick=()=>{ st.name=body.querySelector('#dp-name').value; if(err(saveDept(c,st.name,st.jobs,d))) return; closeModal(); render(); };
+    body.querySelector('#dp-go').onclick=()=>{ st.name=body.querySelector('#dp-name').value; if(err(saveDept(c,st.name,st.jobs,d))) return; teamsTouched(c); closeModal(); render(); };
   };
   openModal(d?`Change ${d.name} · ${coName(c)}`:`Set up a team · ${coName(c)}`,'<div id="dp-body" style="display:flex;flex-direction:column;gap:12px"></div>',draw);
 }
@@ -422,7 +423,7 @@ function deptSection(c){
       ${later.map(j=>`<tr class="muted"><td>${esc(JOBS[j].n)}</td><td>${JOB_FN[JOBS[j].fn]}</td><td colspan="4" style="font-size:.82rem">Comes up at Usaha ${LEVELS[lv+1].n}</td></tr>`).join('')}
       </tbody></table></div>
     </div></section>
-  <section class="panel"><div class="panel-h"><div><h3>Teams</h3><div class="note">Team heads carry the title ${HEADT[lv].t} at this size${lv<3?' and become VP at Usaha Besar':''}. Staff are hired and let go automatically as the workload changes.</div></div></div>
+  <section class="panel"><div class="panel-h"><div><h3>Teams</h3><div class="note">Team heads carry the title ${HEADT[lv].t} at this size${lv<3?' and become VP at Usaha Besar':''}. Staff are hired and let go automatically as the workload changes. ${pbSkip(c)?'':pbOf(c).teams==='cls'&&pbCls(c).tm.on?`Follows the Pembinaan team template for Usaha ${SZ(c).n}; changing a team here gives ${esc(coName(c))} its own structure.`:pbOf(c).teams==='own'&&pbCls(c).tm.on?`Own structure. <button class="btn sm ghost" data-act="pbfollow" data-id="${c.id}" data-v="teams">Follow the Pembinaan template</button>`:''}</div></div></div>
     <div class="panel-b">${(c.depts||[]).length?(c.depts.map(d=>{ const need=deptNeed(c,d), cost=(d.head?d.head.sal:0)+d.staff*d.staffSal*(1+bpjsRate(S.h)); return `<div class="unit"><div><h4>${esc(d.name)}</h4>
         <div class="meta">${d.head?`${esc(headTitle(c,d))}: ${esc(d.head.name)} · skill ${d.head.skill} · ${esc(d.head.bg)}`:'No head yet'} · ${d.staff} staff (workload ${need})</div>
         <div class="meta" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${d.jobs.map(j=>`<span class="chip ${needJob(c,j)?'good':''}">${esc(JOBS[j].n)}${needJob(c,j)?'':' · not needed now'}</span>`).join('')||'<span class="chip bad">No jobs</span>'}</div>
@@ -538,7 +539,8 @@ function orgPanel(c){
         ${canKom?`<button class="btn sm" data-act="hire" data-id="${c.id}" data-v="kom">Hire a ${komN}</button>`:''}
         ${me?'':`<button class="btn sm" data-act="join" data-id="${c.id}" data-v="dir">Join as ${dirWord(c)}</button>${canKom?`<button class="btn sm" data-act="join" data-id="${c.id}" data-v="kom">Join as ${komN}</button>`:''}`}
       </div>
-      ${(()=>{ const A=c.ab||AB_DEF(), T=boardTarget(c); return `<div class="eyebrow" style="margin-top:10px">Automatic appointments</div>
+      ${(()=>{ const A=abOf(c), T=boardTarget(c), own=pbSkip(c)||pbOf(c).board==='own'; return `<div class="eyebrow" style="margin-top:10px">Automatic appointments</div>
+      <p class="note">${own?`Own settings for this company${pbSkip(c)?'':`. <button class="btn sm ghost" data-act="pbfollow" data-id="${c.id}" data-v="board">Follow the Pembinaan policy for Usaha ${Z.n}</button>`}`:`Follows the Pembinaan policy for Usaha ${Z.n}. Changing anything here gives ${esc(coName(c))} its own settings.`}</p>
       <div class="fields" style="align-items:flex-end">
         <label class="check"><input type="checkbox" data-chg="abon" data-id="${c.id}" ${A.on?'checked':''}> Fill empty seats automatically</label>
         <label class="f">Minimum record<select data-chg="abrec" data-id="${c.id}">${Object.entries(REC_N).map(([k,n])=>`<option value="${k}" ${A.rec===k?'selected':''}>${n}</option>`).join('')}</select></label>

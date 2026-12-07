@@ -38,7 +38,7 @@ function shell(){
     </div>
   </div></header>
   <nav class="tabs" aria-label="Sections"><div class="tabs-in" role="tablist">
-    ${[['home','Overview'],['biz','Companies'],['rep','Reports'],['map','Regions'],['bank','Bank'],['market','Stock market'],['law','Law & rates'],['log','Ledger']].map(([k,l])=>`<button role="tab" data-act="tab" data-v="${k}">${l}</button>`).join('')}
+    ${[['home','Overview'],['biz','Companies'],['rep','Reports'],['map','Regions'],['bank','Bank'],['market','Stock market'],['pb','Pembinaan'],['law','Law & rates'],['log','Ledger']].map(([k,l])=>`<button role="tab" data-act="tab" data-v="${k}">${l}</button>`).join('')}
   </div></nav>
   <main id="main"></main>`;
   lvScope='a'; syncSpeed();
@@ -52,7 +52,7 @@ function render(){
   if(!document.getElementById('main')) shell();
   clearLive('a'); lvScope='a';
   const main=document.getElementById('main');
-  main.innerHTML=({home:vHome,biz:vBiz,rep:vRep,map:vRegions,bank:vBank,market:vMarket,law:vLaw,log:vLog}[S.tab]||vHome)();
+  main.innerHTML=({home:vHome,biz:vBiz,rep:vRep,map:vRegions,bank:vBank,market:vMarket,pb:vPb,law:vLaw,log:vLog}[S.tab]||vHome)();
   if(S.over){ const f=S.final||finalEval(); main.insertAdjacentHTML('afterbegin',`<section class="panel"><div class="panel-h"><h2>Final tally</h2><button class="btn sm pri" data-act="newgame">Start a new game</button></div><div class="panel-b"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div><div class="eyebrow">Your standing</div><div class="big" style="font-size:2rem">${esc(f.rank)}</div><div class="note">${esc(f.rankTxt)}</div></div><p class="note" style="margin:0">${esc(S.overWhy||'')} After ${f.yrs.toLocaleString('id-ID',{maximumFractionDigits:1})} years your value to the state is <b>${rp(f.nw)}</b> (holdings ${rp(nwP())}, taxes ${rp(S.stat.tax)}, handed over ${rp(S.stat.out)}, less PMN ${rp(S.stat.pmn)}). The ${rp(f.contrib)} portfolio of 1959, kept at its real value and growing 3% a year like the economy, would be ${rp(benchS())}. You finished at ${f.r.toLocaleString('id-ID',{maximumFractionDigits:2})}× that yardstick.</p></div></div></section>`); }
   syncSpeed(); liveTick(); drawCharts(); S.dirty=false;
 }
@@ -599,7 +599,7 @@ const ACT={
   outsrc:d=>outModal(d.id,d.v),
   endout:d=>{ const c=acct(d.id), o=(c.outs||{})[d.v]; if(!o) return; askConfirm(`End the contract with ${esc(o.name)} for ${esc(JOBS[d.v].n.toLowerCase())}? The job is unhandled until a team or another vendor takes it.`,'End contract',()=>{ endOut(c,d.v); render(); }); },
   editdept:d=>deptModal(d.id,d.v),
-  closedept:d=>{ const c=acct(d.id), t=(c.depts||[]).find(x=>x.id===d.v); if(!t) return; askConfirm(`Close ${esc(t.name)}? Its ${t.staff+(t.head?1:0)} people are let go with severance and its jobs become unhandled.`,'Close team',()=>{ closeDept(c,t); render(); }); },
+  closedept:d=>{ const c=acct(d.id), t=(c.depts||[]).find(x=>x.id===d.v); if(!t) return; askConfirm(`Close ${esc(t.name)}? Its ${t.staff+(t.head?1:0)} people are let go with severance and its jobs become unhandled.`,'Close team',()=>{ closeDept(c,t); teamsTouched(c); render(); }); },
   convert:d=>convertModal(d.id),
   reform:d=>reformModal(d.id),
   desk:d=>deskModal(d.id),
