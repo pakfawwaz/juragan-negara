@@ -392,5 +392,5 @@ function dapenDetail(d){
     get(){ const v=d.get.call(this); if(v===''||!money(this)) return v; const m=DISP(); return m===1?v:String(+v/m); },
     set(x){ if(money(this)&&x!==''&&x!=null&&isFinite(+x)){ const m=DISP(); d.set.call(this,m===1?x:String(+x*m)); } else d.set.call(this,x); }});
   // Inputs written straight into the HTML with value="…" hold stored amounts: show them in the money of the day.
-  new MutationObserver(ms=>{ if(DISP()===1) return; for(const m of ms) for(const n of m.addedNodes){ if(n.nodeType!==1) continue; const ins=n.matches?.('input')?[n]:n.querySelectorAll?.('input[type="number"]')||[]; for(const el of ins){ if(el._dm||!money(el)) continue; el._dm=1; const a=el.getAttribute('value'); if(a!==null&&a!==''&&isFinite(+a)) d.set.call(el,String(+a*DISP())); } } }).observe(document.documentElement,{childList:true,subtree:true});
+  new MutationObserver(ms=>{ if(DISP()===1) return; for(const m of ms) for(const n of m.addedNodes){ if(n.nodeType!==1) continue; const ins=n.matches?.('input')?[n]:n.querySelectorAll?.('input[type="number"]')||[]; for(const el of ins){ if(el._dm||!money(el)) continue; el._dm=1; const a=el.getAttribute('value'); if(a!==null&&a!==''&&isFinite(+a)) d.set.call(el,String(Math.round(+a*DISP()*100)/100)); } } }).observe(document.documentElement,{childList:true,subtree:true});
 })();

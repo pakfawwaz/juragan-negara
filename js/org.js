@@ -448,7 +448,7 @@ function personRow(c,f,extra){
   return `<tr><td><b>${esc(personTitle(c,f))}</b>${extra||''}</td><td>${esc(self?S.name+' (you)':p.name)}<div class="muted" style="font-size:.75rem">${self?(p.role==='dir'?'Shared across every company you direct'+(c.reg!==S.home?`, and ${NF.format(km(S.home,c.reg))} km from your home`:''):'Owner oversight'):esc(p.bg)}</div></td>
     <td><span class="chip ${p.src==='pro'?'':'acc'}">${self?'You':p.src==='pro'?'Professional':'Family'}</span></td>
     <td class="n">${self&&p.role==='dir'?L(()=>String(skillOf(p,c))):self?'70':p.skill}</td><td>${self?'—':`<span class="chip ${rb[1]}">${rb[0]}</span>`}</td>
-    <td class="n">${self?L(()=>rp(c.dir)):`<span style="display:inline-flex;gap:6px;align-items:center"><input type="number" id="bs-${p.id}" min="0" step="50000" value="${Math.round(p.sal)}" style="width:130px" aria-label="Monthly pay for ${esc(p.name)}"><button class="btn sm" data-act="bsal" data-id="${c.id}" data-b="${p.id}">Set</button></span>${p.mkt>0?`<div class="muted" style="font-size:.72rem;margin-top:2px">${p.sal<0.8*p.mkt?'<span class="down">Underpaid · </span>':''}market ${rp(p.mkt)}</div>`:''}`}</td>
+    <td class="n">${self?L(()=>rp(c.dir)):`<span style="display:inline-flex;gap:6px;align-items:center"><input type="number" id="bs-${p.id}" min="0" step="any" value="${p.sal}" style="width:130px" aria-label="Monthly pay for ${esc(p.name)}"><button class="btn sm" data-act="bsal" data-id="${c.id}" data-b="${p.id}">Set</button></span>${p.mkt>0?`<div class="muted" style="font-size:.72rem;margin-top:2px">${p.sal<0.8*p.mkt?'<span class="down">Underpaid · </span>':''}market ${rp(p.mkt)}</div>`:''}`}</td>
     <td><button class="btn sm ${self?'':'bad'}" data-act="fire" data-id="${c.id}" data-b="${p.id}">${self?'Step down':'Dismiss'}</button></td></tr>`;
 }
 function orgPanel(c){
@@ -486,7 +486,7 @@ function orgPanel(c){
         ${canKom?`<button class="btn sm" data-act="hire" data-id="${c.id}" data-v="kom">Hire a ${komN}</button>`:''}
         ${me?'':`<button class="btn sm" data-act="join" data-id="${c.id}" data-v="dir">Join as ${dirWord(c)}</button>${canKom?`<button class="btn sm" data-act="join" data-id="${c.id}" data-v="kom">Join as ${komN}</button>`:''}`}
       </div>
-      ${me?`<div class="fields"><label class="f">Your pay from ${esc(coName(c))} / month<input type="number" id="dir-${c.id}" min="0" step="100000" value="${Math.round(c.dir)}"></label><button class="btn" data-act="setdir" data-id="${c.id}">Set pay</button></div>
+      ${me?`<div class="fields"><label class="f">Your pay from ${esc(coName(c))} / month<input type="number" id="dir-${c.id}" min="0" step="any" value="${c.dir}"></label><button class="btn" data-act="setdir" data-id="${c.id}">Set pay</button></div>
       <p class="note">Paid on the 25th with PPh 21 withheld (now ${L(()=>rp(pph21(S.h,c.dir)))} / month). It is a deductible cost for the company.</p>`:''}
     </div></section>
 

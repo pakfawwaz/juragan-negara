@@ -163,7 +163,7 @@ function coDetail(c){
   if(c.form==='DP') return dapenDetail(c);
   const owners=companyOwners(c);
   const isPT=c.form==='PT'||c.form==='PTP';
-  return `
+  return `${attnPanel(c)}
   <section class="panel"><div class="panel-h">
       <div><h2>${esc(coName(c))}</h2><div class="note">${FORMS[c.form].n} · office in ${esc(REG[c.reg].n)} · founded ${fdate(c.founded)} · owned by ${owners.map(o=>`${esc(acctName(o.k))} ${pc(o.pct,1)}`).join(', ')}</div></div>
       <div class="btns">${c.tbk?L(()=>c.tbk.sym+' · '+NF.format(quote(c.tbk.sym,S.h)),'span','chip good'):c.ipo?'<span class="chip acc">IPO in registration</span>':''}${L(()=>'Usaha '+SZ(c).n,'span','chip acc')}${L(()=>{const k=kol(c);return [KOL[k],k>1?'down':''];},'span','chip')}</div>
@@ -254,7 +254,7 @@ function unitCard(c,u){
     <div class="num" style="text-align:right">${L(()=>'Book '+rp(u.book))}<div class="meta">${L(()=>'Productivity '+pc(staffF(u)*moraleF(u,S.h)*unitBoost(u)*bizF(c,u)*mgmtF(c)*(1-leak(c,u)),0))}</div></div>
     <div class="ctl">
       <label class="f">Workers<span class="stepper"><button data-act="w" data-id="${c.id}" data-u="${u.id}" data-v="-${wStep(u)}" aria-label="Fewer workers">−</button><span>${u.w}</span><button data-act="w" data-id="${c.id}" data-u="${u.id}" data-v="${wStep(u)}" aria-label="More workers">+</button></span></label>
-      <label class="f">Wage / worker / month<input type="number" id="sal-${u.id}" data-chg="sal" data-id="${c.id}" data-u="${u.id}" min="0" step="50000" value="${Math.round(u.sal)}" style="width:150px"></label>
+      <label class="f">Wage / worker / month<input type="number" id="sal-${u.id}" data-chg="sal" data-id="${c.id}" data-u="${u.id}" min="0" step="any" value="${u.sal}" style="width:150px"></label>
       ${b.kind==='cycle'?`<label class="check"><input type="checkbox" data-chg="auto" data-id="${c.id}" data-u="${u.id}" ${u.auto?'checked':''}> Auto-restock</label>`:''}
       ${b.kind==='cycle'&&u.ph!=='grow'?`<button class="btn sm" data-act="startcyc" data-id="${c.id}" data-u="${u.id}">Start cycle (${rp(Lv.input*cpi(S.h)*(b.land?landAdj(u.reg):1)*usdCostF(u.t,S.h))})</button>`:''}
       ${up!=null?`<button class="btn sm" data-act="upgrade" data-id="${c.id}" data-u="${u.id}">Expand to ${b.lv[u.lv+1].l} (${rp(up)})</button>`:''}
