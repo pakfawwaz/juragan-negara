@@ -597,7 +597,7 @@ const ACT={
   opendiv:d=>divModal(d.id),
   newdept:d=>deptModal(d.id),
   outsrc:d=>outModal(d.id,d.v),
-  endout:d=>{ const c=acct(d.id), o=(c.outs||{})[d.v]; if(!o) return; askConfirm(`End the contract with ${esc(o.name)} for ${esc(JOBS[d.v].n.toLowerCase())}? The job is unhandled until a team or another vendor takes it.`,'End contract',()=>{ endOut(c,d.v); render(); }); },
+  endout:d=>{ const c=acct(d.id), o=(c.outs||{})[d.v]; if(!o) return; askConfirm(`End the contract with ${esc(o.name)} for ${esc(JOBS[d.v].n.toLowerCase())}? The job is unhandled until a team or another vendor takes it.`,'End contract',()=>{ endOut(c,d.v); teamsTouched(c); render(); }); },
   editdept:d=>deptModal(d.id,d.v),
   closedept:d=>{ const c=acct(d.id), t=(c.depts||[]).find(x=>x.id===d.v); if(!t) return; askConfirm(`Close ${esc(t.name)}? Its ${t.staff+(t.head?1:0)} people are let go with severance and its jobs become unhandled.`,'Close team',()=>{ closeDept(c,t); teamsTouched(c); render(); }); },
   convert:d=>convertModal(d.id),

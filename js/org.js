@@ -491,7 +491,7 @@ function outModal(cid,j){
     ${kind?`<div class="eyebrow">Your own group</div>${grp.length?`<div class="rows">${grp.map((o,i)=>row(o,i,'g')).join('')}</div>`:(S.C.some(v=>v!==c&&v.units.some(u=>u.t===kind))?`<p class="note">Your ${BIZ[kind].n} compan${S.C.filter(v=>v!==c&&v.units.some(u=>u.t===kind)).length>1?'ies':'y'} can only sell work it has a team for. A basic outsourcing firm supplies general affairs and office staff; for ${esc(JOBS[j].n.toLowerCase())} it first needs its own team handling that job${j==='logi'?' (or a Logistics & transport business team)':''}.</p>`:`<p class="note">No company in your group runs a ${BIZ[kind].n} unit yet. Open one in a subsidiary (it is a medium business, so the subsidiary must be at least a Usaha Kecil) and it can take this job, earning the fee inside the group.</p>`)}`:`<p class="note">Accounting, tax, legal and audit work needs licensed specialist firms, so your outsourcing companies cannot take it.</p>`}
     <div class="rows"><div class="row"><span class="k">Company account</span><span class="v">${rp(c.cash)}</span></div></div>
     <div class="btns"><button class="btn" data-act="close">Cancel</button></div></div>`,el=>{
-      el.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{ const k=b.dataset.pick, o=(k[0]==='x'?ext:grp)[+k.slice(1)]; if(err(outsource(c,j,o))) return; closeModal(); render(); });
+      el.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{ const k=b.dataset.pick, o=(k[0]==='x'?ext:grp)[+k.slice(1)]; if(err(outsource(c,j,o))) return; teamsTouched(c); closeModal(); render(); });
     });
 }
 
@@ -531,7 +531,7 @@ function orgPanel(c){
           <div class="row"><span class="k">Effect on output</span>${L(()=>'× '+mgmtF(c).toFixed(2).replace('.',','),'span','v')}</div></div>
         <div class="rows"><div class="row"><span class="k">Governance score</span>${L(()=>String(gov(c)),'span','v')}</div>
           <div class="row"><span class="k">Head-office monitoring discount</span>${L(()=>pc(0.35*mgmt(c)/100,0),'span','v')}</div></div>
-        <p class="note">Directors raise output and cut leakage. Commissioners catch fraud. Pay is set by RUPS resolution: underpaid people are likelier to skim, and professionals under 80% of market rate may resign. People also age: directors may step down from 60 and commissioners from 65, team and division heads retire at the pension age, and anyone can die. An empty board seat stays empty until you fill it.</p>
+        <p class="note">Directors raise output and cut leakage. Commissioners catch fraud. Pay is set by RUPS resolution: underpaid people are likelier to skim, and professionals under 80% of market rate may resign. People also age: directors may step down from 60 and commissioners from 65, team and division heads retire at the pension age, and anyone can die. An empty board seat stays empty until you fill it, or until automatic appointments set on the Pembinaan page fill it (${pbSkip(c)||pbOf(c).board==='own'?(abOf(c).on?'on, own settings':'off for this company'):(abOf(c).on?`on, policy for Usaha ${Z.n}`:`off for Usaha ${Z.n}`)}).</p>
       </div>
       ${c.board.length?`<div class="tbl-wrap"><table>${th}<tbody>${c.board.map(b=>personRow(c,{p:b,where:'board'},b.role==='dir'?fnSel(b):'')).join('')}</tbody></table></div>`:'<p class="note warn">Nobody is running this company. Output and oversight suffer.</p>'}
       <div class="btns">
@@ -539,14 +539,6 @@ function orgPanel(c){
         ${canKom?`<button class="btn sm" data-act="hire" data-id="${c.id}" data-v="kom">Hire a ${komN}</button>`:''}
         ${me?'':`<button class="btn sm" data-act="join" data-id="${c.id}" data-v="dir">Join as ${dirWord(c)}</button>${canKom?`<button class="btn sm" data-act="join" data-id="${c.id}" data-v="kom">Join as ${komN}</button>`:''}`}
       </div>
-      ${(()=>{ const A=abOf(c), T=boardTarget(c), own=pbSkip(c)||pbOf(c).board==='own'; return `<div class="eyebrow" style="margin-top:10px">Automatic appointments</div>
-      <p class="note">${own?`Own settings for this company${pbSkip(c)?'':`. <button class="btn sm ghost" data-act="pbfollow" data-id="${c.id}" data-v="board">Follow the Pembinaan policy for Usaha ${Z.n}</button>`}`:`Follows the Pembinaan policy for Usaha ${Z.n}. Changing anything here gives ${esc(coName(c))} its own settings.`}</p>
-      <div class="fields" style="align-items:flex-end">
-        <label class="check"><input type="checkbox" data-chg="abon" data-id="${c.id}" ${A.on?'checked':''}> Fill empty seats automatically</label>
-        <label class="f">Minimum record<select data-chg="abrec" data-id="${c.id}">${Object.entries(REC_N).map(([k,n])=>`<option value="${k}" ${A.rec===k?'selected':''}>${n}</option>`).join('')}</select></label>
-        <label class="f">Professionals (%)<input type="number" data-chg="abpro" data-id="${c.id}" min="0" max="100" step="10" value="${A.pro}" style="width:90px"></label>
-      </div>
-      <p class="note">On the 1st of each month, empty seats up to ${T.dir} ${T.dir>1?dirWord(c,true):dirWord(c)}${T.kom?` and ${T.kom} ${komWord(c,T.kom>1)}`:''} are filled from that month's candidates with at least the chosen record. Each pick keeps the board's share of professionals closest to ${A.pro}%; the rest are political appointees (no headhunter fee, usually less skilled). The most skilled eligible candidate is taken, and professionals' fees must fit in the company's account.</p>`; })()}
       ${me?`<div class="fields"><label class="f">Your pay from ${esc(coName(c))} / month<input type="number" id="dir-${c.id}" min="0" step="any" value="${c.dir}"></label><button class="btn" data-act="setdir" data-id="${c.id}">Set pay</button></div>
       <p class="note">Paid on the 25th with PPh 21 withheld (now ${L(()=>rp(pph21(S.h,c.dir)))} / month). It is a deductible cost for the company.</p>`:''}
     </div></section>
