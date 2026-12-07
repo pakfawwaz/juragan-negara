@@ -110,7 +110,7 @@ function rename(hid,name,form,msg){ const c=byHid(hid); if(!c) return null; cons
 function reform(c,form){
   c.form=form;
   if(form==='PT'&&!c.board.some(b=>b.role==='kom')) c.board.push(appointee('kom'));
-  if(form==='UD') c.board=c.board.filter(b=>b.role!=='kom');
+  if(form==='UD'&&!perjanDireksi(c)) c.board=c.board.filter(b=>b.role!=='kom');
   if(form!=='PT'){ for(const k of Object.keys(c.own)) if(k!=='P'){ c.own.P=(c.own.P||0)+c.own[k]; delete c.own[k]; } }
 }
 // Move the units of some types out into a new state company.

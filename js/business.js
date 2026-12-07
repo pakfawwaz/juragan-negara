@@ -287,8 +287,8 @@ function compliant(c){ if(c.form!=='PT'&&c.form!=='PTP') return true; return onB
 const onBoardRole=(c,role)=>(c.board||[]).some(b=>b.role===role);
 function titleOf(c,b){
   const same=c.board.filter(x=>x.role===b.role), i=same.indexOf(b);
-  if(b.role==='dir'){ const ceo=same.find(x=>x.fn==='ceo')||same[0]; if(b===ceo) return chiefTitle(c); if((c.level||0)>=1&&FN[b.fn]&&b.fn!=='ceo') return FN[b.fn].t; return 'Direktur'; }
-  if(c.form==='CV') return same.length>1&&i===0?'Ketua Dewan Pengawas':'Dewan Pengawas'; // PN (UU 19 Prp/1960) and Perum have a Dewan Pengawas, not komisaris
+  if(b.role==='dir'){ const ceo=same.find(x=>x.fn==='ceo')||same[0]; if(b===ceo) return chiefTitle(c); if((c.level||0)>=1&&FN[b.fn]&&b.fn!=='ceo') return fnTitle(c,b.fn); return memberTitle(c); }
+  if(c.form==='CV'||c.form==='UD') return same.length>1&&i===0?'Ketua Dewan Pengawas':'Dewan Pengawas'; // PN (UU 19 Prp/1960) and Perum have a Dewan Pengawas, not komisaris
   return same.length>1&&i===0?'Komisaris Utama':'Komisaris';
 }
 const refBand=v=>v>=80?['Clean record','good']:v>=60?['Mixed references','acc']:['Doubtful references','bad'];

@@ -424,7 +424,7 @@ function foundModal(parent){
     const partnerOpts=[...(own==='P'?['NONE']:[]),...extPartners(st.reg),...(own!=='P'?['P']:[]),...S.C.filter(c=>c.form==='PT'&&c.id!==own).map(c=>c.id)]; if(!partnerOpts.includes(st.partner)) st.partner=partnerOpts[0];
     const solo=st.partner==='NONE', pctOf=()=>solo?0:clamp(st.pct/100,0,0.49);
     const candOpt=(x,sel)=>`<option value="${x.key}" ${sel===x.key?'selected':''}>${x.src==='pro'?'Professional':'Appointee'} · ${esc(x.name)}, ${esc(x.bg.toLowerCase())} · skill ${x.skill} · ${refBand(x.integ)[0].toLowerCase()} · ${rp(x.sal)}/mo${x.fee?' + fee '+rp(x.fee):''}</option>`;
-    const dirLabel=isPT?'Direktur Utama':f==='CV'?'Direktur Utama of the '+FORMS.CV.short:'Kepala Perjan';
+    const dirLabel=isPT?'Direktur Utama':chiefTitle({form:f});
     if(st.cap==null) st.cap=Math.max(law.minPaid,rmoney((f==='PT'?25e9:15e9)*cpi(h)/cpi(H2005),1e6));
     if(st.pct==null) st.pct=f==='PT'?10:0;
     const capT=f==='PT'?st.cap/(1-pctOf()):st.cap, tmp={id:'C'+S.nid,reg:st.reg,hired:[],level:sizeOf(capT,0,h)}, dc=candidates(tmp,'dir'), kc=candidates(tmp,'kom');
@@ -445,7 +445,7 @@ function foundModal(parent){
       <div class="eyebrow">${isPT?'Direksi & dewan komisaris':'Management'}</div>
       <label class="f">${dirLabel}<select id="fm-dir"><option value="">Choose…</option><option value="P" ${st.dir==='P'?'selected':''}>Me, ${esc(S.name)}, ex officio</option>${dc.map(x=>candOpt(x,st.dir)).join('')}</select></label>
       ${f==='PT'?`<label class="f">Komisaris<select id="fm-kom"><option value="">Choose…</option><option value="P" ${st.kom==='P'?'selected':''}>Me, ${esc(S.name)}</option><option value="MOM" ${st.kom==='MOM'?'selected':''}>${esc(momName(tmp.id))}, finance-ministry official · skill 40 · unpaid</option>${kc.map(x=>candOpt(x,st.kom)).join('')}</select></label>`:''}
-      <p class="note">${f==='PT'?'A Persero needs a director and a commissioner, and one person cannot hold both seats.':f==='CV'?'The '+FORMS.CV.short+' is run by a director appointed by the minister.':'A Perjan is run by a head appointed inside the department.'} Professionals charge a headhunter fee of two months' pay, paid from the new company's capital. With ${rp(capT)} of capital it starts as a Usaha ${LEVELS[tmp.level].n}, which draws professionals up to about skill ${LEVELS[tmp.level].tal.cap}; change the capital and the candidates change. You can add more people later.</p>
+      <p class="note">${f==='PT'?'A Persero needs a director and a commissioner, and one person cannot hold both seats.':f==='CV'?'The '+FORMS.CV.short+' is run by a director appointed by the minister.':perjanDireksi({form:f})?'Under PP 6/2000 a Perjan is run by a Direksi led by a Direktur Utama; add directors and a Dewan Pengawas later.':`A ${FORMS.UD.short} is run by a Kepala appointed inside the department.`} Professionals charge a headhunter fee of two months' pay, paid from the new company's capital. With ${rp(capT)} of capital it starts as a Usaha ${LEVELS[tmp.level].n}, which draws professionals up to about skill ${LEVELS[tmp.level].tal.cap}; change the capital and the candidates change. You can add more people later.</p>
       <div class="callout">${esc(FORM_BLURB[f])} ${f==='PT'?esc(law.law)+'. '+esc(law.note):''}
         Setup fees: <b>${rp(formFee(f,h),true)}</b>.</div>
       <p class="note" id="fm-chk" aria-live="polite"></p>
