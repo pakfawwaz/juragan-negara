@@ -258,7 +258,7 @@ function unitCard(c,u){
       ${b.kind==='cycle'?`<label class="check"><input type="checkbox" data-chg="auto" data-id="${c.id}" data-u="${u.id}" ${u.auto?'checked':''}> Auto-restock</label>`:''}
       ${b.kind==='cycle'&&u.ph!=='grow'?`<button class="btn sm" data-act="startcyc" data-id="${c.id}" data-u="${u.id}">Start cycle (${rp(Lv.input*cpi(S.h)*(b.land?landAdj(u.reg):1)*usdCostF(u.t,S.h))})</button>`:''}
       ${up!=null?`<button class="btn sm" data-act="upgrade" data-id="${c.id}" data-u="${u.id}">Expand to ${b.lv[u.lv+1].l} (${rp(up)})</button>`:''}
-      <button class="btn sm ${c.form==='PT'&&!spinReady(u)?'pri':''}" data-act="spin" data-id="${c.id}" data-u="${u.id}">Spin off as subsidiary</button>
+      ${stateNoShares(c)?`<button class="btn sm" data-act="ppsplit" data-id="${c.id}" data-u="${u.id}">Split into a new enterprise</button>`:`<button class="btn sm ${c.form==='PT'&&!spinReady(u)?'pri':''}" data-act="spin" data-id="${c.id}" data-u="${u.id}">Spin off as subsidiary</button>`}
       <button class="btn sm" data-act="inb" data-id="${c.id}" data-u="${u.id}">Inbreng to…</button>
       <button class="btn sm bad" data-act="sellunit" data-id="${c.id}" data-u="${u.id}">Sell</button>
     </div>
@@ -618,6 +618,7 @@ const ACT={
       logm(`${coName(c)} dismissed ${b.name} as ${t}${sev?` with ${rp(sev)} severance`:''}.`); render(); }); },
   retire:()=>askConfirm('Step down now? The game ends today and you see the final tally of your value to the state.','Step down',()=>{ endGame(`You retired on ${fdate(S.h)}.`); render(); }),
   spin:d=>spinModal(d.id,d.u),
+  ppsplit:d=>stateSplitModal(d.id,d.u),
   spindiv:d=>spinDivModal(d.id,d.v),
   inb:d=>inbrengModal(d.id,d.u),
   merge:d=>mergeModal(d.id),

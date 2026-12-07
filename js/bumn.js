@@ -387,7 +387,7 @@ function dapenDetail(d){
 
 /* ---------- Before the redenomination: money inputs are typed in old rupiah */
 (()=>{ const d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value'); if(!d||!d.get) return;
-  const money=el=>el.type==='number'&&(el.hasAttribute('data-money')||/^(fm-cap|div-|inj-|dep-amt|ln-amt|bd-amt|sal-|sd-cash|sp-cash|tk-buf|rp-amt|ip-v|ppl-|dir-|bs-|mf-f-|pmn-amt-|dpf-)/.test(el.id));
+  const money=el=>el.type==='number'&&(el.hasAttribute('data-money')||/^(fm-cap|div-|inj-|dep-amt|ln-amt|bd-amt|sal-|sd-cash|sp-cash|ss-cash|tk-buf|rp-amt|ip-v|ppl-|dir-|bs-|mf-f-|pmn-amt-|dpf-)/.test(el.id));
   Object.defineProperty(HTMLInputElement.prototype,'value',{configurable:true,enumerable:d.enumerable,
     get(){ const v=d.get.call(this); if(v===''||!money(this)) return v; const m=DISP(); return m===1?v:String(+v/m); },
     set(x){ if(money(this)&&x!==''&&x!=null&&isFinite(+x)){ const m=DISP(); d.set.call(this,m===1?x:String(+x*m)); } else d.set.call(this,x); }});

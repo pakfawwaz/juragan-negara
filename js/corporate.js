@@ -83,12 +83,23 @@ function spinCore(c,us,o,v){
   else logm(`${coName(c)} spun off ${b.n} in ${REG[u.reg].n} as ${coName(n)} (pemisahan, UU 40/2007 Art. 135). Paid-up capital ${rp(total)}: the unit at book value ${rp(u.book)}${cashIn?` plus ${rp(cashIn)} working capital`:''}, and ${rp(pcap)} from ${pn}. ${coName(c)} holds ${pc(1-pct,0)}, ${pn} ${pc(pct,0)}. ${brd}. Fees ${rp(fee)}${hf?`, headhunter fees ${rp(hf)}`:''}.`,'good');
   return n;
 }
-function inbrengTargets(c){ return S.C.filter(t=>t!==c&&(c.form==='PT'?(t.form==='PT'&&(t.own[c.id]||0)>0):((t.form==='PT'||t.form==='PTP')&&(t.own.P||0)>0))); }
+// A state enterprise without shares (Djawatan/Perjan, PN/Perum), held by the state directly.
+const stateNoShares=c=>(c.form==='CV'||c.form==='UD')&&c.parent==='P'&&(c.own.P||0)>0;
+// Between two such enterprises, the government moves the unit by regulation (PP) as separated state assets: no shares change hands.
+const ppMove=(c,t)=>stateNoShares(c)&&stateNoShares(t);
+function inbrengTargets(c){ return S.C.filter(t=>t!==c&&(ppMove(c,t)||(c.form==='PT'?(t.form==='PT'&&(t.own[c.id]||0)>0):((t.form==='PT'||t.form==='PTP')&&(t.own.P||0)>0)))); }
 function inbreng(c,u,tid){
   const t=acct(tid), b=BIZ[u.t], fee=kjppNeed(u.book)?kjppFee(S.h):0;
   if(!t) return 'Choose the company that receives the unit.';
+  if(ppMove(c,t)){
+    if(fee&&c.cash<fee) return `Not enough in ${coName(c)}'s account for the independent appraiser (KJPP) who must value the unit first: ${rp(fee)} needed, ${rp(c.cash)} available.`;
+    const val=u.book; if(fee){ c.cash-=fee; book(c,'opex',fee); }
+    c.units.splice(c.units.indexOf(u),1); c.paidIn=Math.max(0,c.paidIn-val); t.units.push(u); t.paidIn+=val; updateLevel(c,true); updateLevel(t,true);
+    logm(`By ${mergeLaw(c,t)}, ${b.n} in ${REG[u.reg].n} moves from ${coName(c)} to ${coName(t)} at ${fee?'its appraised':'its'} book value of ${rp(val)}, as separated state assets (kekayaan negara yang dipisahkan). No shares are involved.${fee?` Appraisal fee ${rp(fee)}.`:''}`,'good');
+    return null;
+  }
   if(t.ipo) return `${coName(t)} is in registration for its IPO. Its share register is frozen until it lists.`;
-  if(t.form!=='PT'&&t.form!=='PTP') return `${coName(t)} is a ${t.form}. Inbreng is a contribution of assets in exchange for shares, so the receiver must be a PT (UU 40/2007 Art. 34).`;
+  if(t.form!=='PT'&&t.form!=='PTP') return `${coName(t)} is a ${FORMS[t.form].short}. Inbreng is a contribution of assets in exchange for shares, so the receiver must be a PT (UU 40/2007 Art. 34). A ${FORMS[t.form].short} can only take a unit from another state enterprise without shares, by government regulation.`;
   if(c.form==='PT'&&t.form==='PTP') return 'A PT Perorangan can only be owned by an individual, so a company cannot take shares in it.';
   if(c.form==='PT'&&!(t.own[c.id]>0)) return `${coName(t)} is not a subsidiary of ${coName(c)}. A PT can only move a unit by inbreng into a company it holds shares in.`;
   if(c.form!=='PT'&&!(t.own.P>0)) return `You hold no shares in ${coName(t)}.`;
@@ -483,15 +494,15 @@ function spinModal(cid,uid){
 function inbrengModal(cid,uid){
   const c=acct(cid), u=c.units.find(x=>x.id===uid); if(!u) return;
   const ts=inbrengTargets(c), b=BIZ[u.t], fee=kjppNeed(u.book)?kjppFee(S.h):0;
-  if(!ts.length) return err(c.form==='PT'?`${coName(c)} has no subsidiary PT to receive the unit. Found one first with "Found a subsidiary", then transfer the unit into it.`:`You hold shares in no PT that could receive the unit. Found a PT first, then transfer the unit into it.`);
+  if(!ts.length) return err(c.form==='PT'?`${coName(c)} has no subsidiary PT to receive the unit. Found one first with "Found a subsidiary", then transfer the unit into it.`:`No company could receive the unit: you hold shares in no PT${stateNoShares(c)?' and there is no other state enterprise without shares':''}. ${stateNoShares(c)?'Use "Split into a new enterprise" to create one from this unit.':'Found a PT first, then transfer the unit into it.'}`);
   const draw=el=>{
-    const body=el.querySelector('#ib-body'), tid=body.dataset.t||ts[0].id, t=acct(tid), holder=c.form==='PT'?c.id:'P', bv=shareVal(t), ns=Math.max(1,Math.round(u.book/bv)), after=((t.own[holder]||0)+ns)/(t.shares+ns);
-    body.innerHTML=`<p class="note">Inbreng moves the unit into another company as a capital contribution. ${fee?'An independent appraiser (KJPP) values it':'It is small enough for the notary to value from the books, so no KJPP appraisal is needed'}, and the receiving PT issues new shares to ${holder==='P'?'you':esc(coName(c))} in return. Staff, stock and any crop in progress move with it.</p>
+    const body=el.querySelector('#ib-body'), tid=body.dataset.t||ts[0].id, t=acct(tid), pp=ppMove(c,t), holder=c.form==='PT'?c.id:'P', bv=shareVal(t), ns=Math.max(1,Math.round(u.book/bv)), after=((t.own[holder]||0)+ns)/(t.shares+ns);
+    body.innerHTML=`<p class="note">${pp?`Between two state enterprises without shares, the government moves the unit by ${esc(mergeLaw(c,t))}: it leaves ${esc(coName(c))}'s separated state capital and joins ${esc(coName(t))}'s, at book value.`:`Inbreng moves the unit into another company as a capital contribution, and the receiving PT issues new shares to ${holder==='P'?'you':esc(coName(c))} in return.`} ${fee?'An independent appraiser (KJPP) values it first.':'It is small enough to value from the books, so no KJPP appraisal is needed.'} Staff, stock and any crop in progress move with it.</p>
       <label class="f">Receiving company<select id="ib-t">${ts.map(x=>`<option value="${x.id}" ${x.id===tid?'selected':''}>${esc(coName(x))}</option>`).join('')}</select></label>
       <div class="rows">
         <div class="row"><span class="k">Appraised value (book)</span><span class="v">${rp(u.book)}</span></div>
-        <div class="row"><span class="k">New shares at ${rp(bv)} each</span><span class="v">${NF.format(ns)}</span></div>
-        <div class="row"><span class="k">${esc(acctName(holder))} stake in ${esc(coName(t))}</span><span class="v">${pc(ownPct(t,holder),1)} → ${pc(after,1)}</span></div>
+        ${pp?`<div class="row"><span class="k">State capital of ${esc(coName(t))}</span><span class="v">${rp(t.paidIn)} → ${rp(t.paidIn+u.book)}</span></div>`:`<div class="row"><span class="k">New shares at ${rp(bv)} each</span><span class="v">${NF.format(ns)}</span></div>
+        <div class="row"><span class="k">${esc(acctName(holder))} stake in ${esc(coName(t))}</span><span class="v">${pc(ownPct(t,holder),1)} → ${pc(after,1)}</span></div>`}
         <div class="row"><span class="k">KJPP appraisal fee</span><span class="v">${fee?rp(fee):'Not needed'}</span></div>${c.form!=='PT'?`<p class="note">To move the whole ${c.form} at once, use <b>Convert to PT</b> on the company page.</p>`:''}
       </div>
       <div class="btns"><button class="btn pri" id="ib-go">Transfer by inbreng</button><button class="btn" data-act="close">Cancel</button></div>`;
@@ -499,6 +510,62 @@ function inbrengModal(cid,uid){
     body.querySelector('#ib-go').onclick=()=>{ if(err(inbreng(c,u,tid))) return; closeModal(); render(); };
   };
   openModal(`Inbreng · ${b.n} in ${REG[u.reg].n}`,'<div id="ib-body" style="display:flex;flex-direction:column;gap:12px"></div>',draw);
+}
+
+/* ---------- Pemisahan by government regulation: a state enterprise without shares hands some of its units
+   to a new state enterprise, as PP 30/1965 did when telecommunications left the post (Perumtel). */
+const SPLIT_HID={ptt:{t:'telekom',hid:'telkom'},pln:{t:'gaskota',hid:'pgn'}};
+const splitForms=()=>S.h<H_BUMN03?['CV','UD']:['CV'];
+function stateSplitCheck(c,us,o){
+  if(!stateNoShares(c)) return `Only a state enterprise without shares (${FORMS.UD.short} or ${FORMS.CV.short}) held by the state directly can be split by government regulation. A PT moves units by spin-off or inbreng.`;
+  if(c.ipo) return `${coName(c)} is in registration for its IPO; its structure is frozen.`;
+  if(!us.length) return 'Tick at least one unit to move.';
+  if(us.length>=c.units.length) return `That is every unit ${coName(c)} runs. Keep at least one, or rename or convert the enterprise instead.`;
+  if(!splitForms().includes(o.form)) return 'UU 19/2003 leaves only Perum and Persero: no new Perjan can be created.';
+  const name=(o.name||'').trim(); if(!name) return 'Give the new enterprise a name.';
+  if(S.C.some(x=>x.name.toLowerCase()===name.toLowerCase())) return `There is already a state enterprise called ${name}.`;
+  if(!(o.cash>=0)) return 'Working capital cannot be negative.';
+  const fee=formFee(o.form,S.h); if(c.cash<o.cash+fee) return `Not enough in ${coName(c)}'s account: ${rp(o.cash)} working capital plus ${rp(fee)} in setup fees, ${rp(c.cash)} available.`;
+  return null;
+}
+function stateSplit(c,us,o){
+  const e=stateSplitCheck(c,us,o); if(e) return e;
+  const fee=formFee(o.form,S.h), bk=us.reduce((s,u)=>s+u.book,0), law=mergeLaw(c,{form:o.form});
+  c.cash-=o.cash+fee; book(c,'opex',fee); c.units=c.units.filter(u=>!us.includes(u)); c.paidIn=Math.max(0,c.paidIn-bk-o.cash);
+  const n=mkCo({name:o.name.trim(),form:o.form,reg:c.reg,units:[],cash:0});
+  n.units=us; n.cash=o.cash; n.paidIn=o.cash+bk; n.shares=Math.max(1,Math.round(n.paidIn/parVal())); n.own={P:n.shares}; updateLevel(n,true); updateLevel(c,true);
+  // Doing early what history did later: the new enterprise takes the historical identity, so later events (Perumtel, PT Telkom) still reach it.
+  const H=SPLIT_HID[c.hid]; if(H&&us.every(u=>u.t===H.t)&&!byHid(H.hid)) n.hid=H.hid;
+  logm(`By ${law}, ${coName(n)} is created from ${coName(c)}: it takes over ${us.map(u=>`${BIZ[u.t].n} in ${REG[u.reg].n}`).join(', ')} at book value ${rp(bk)}, with ${rp(o.cash)} of working capital. Its state capital is ${rp(n.paidIn)}; setup fees ${rp(fee)}. A ${dirWord(n)} has been appointed; fill the rest of the board from its Organisation tab.`,'good');
+  S.sel.co=n.id; S.dirty=true; return null;
+}
+function stateSplitModal(cid,uid){
+  const c=acct(cid), u0=c.units.find(x=>x.id===uid); if(!u0) return;
+  if(!stateNoShares(c)) return err(stateSplitCheck(c,[u0],{}));
+  const sec=SEC_OF[u0.t], st={units:new Set(c.units.filter(u=>u===u0||SEC_OF[u.t]===sec).map(u=>u.id)),name:BIZ[u0.t].n.split(/[ ,&]/)[0],form:'CV',cash:null};
+  if(st.units.size>=c.units.length) st.units=new Set([u0.id]);
+  const draw=el=>{
+    const body=el.querySelector('#ss-body'), us=c.units.filter(u=>st.units.has(u.id)), bk=us.reduce((s,u)=>s+u.book,0), fee=formFee(st.form,S.h);
+    if(st.cash==null) st.cash=Math.round(Math.min(Math.max(0,c.cash-fee),0.1*bk));
+    body.innerHTML=`<p class="note">The government splits the chosen units off ${esc(coName(c))} into a new state enterprise by ${esc(mergeLaw(c,{form:st.form}))}, as when PP 30/1965 took telecommunications out of the post. The units move at book value with their staff, stock and crops; their share of separated state capital moves with them. There are no shares and no partner: the state owns the new enterprise outright.</p>
+      <div class="fields"><label class="f">Name (without the ${esc(FORMS[st.form].short)} prefix)<input type="text" id="ss-name" maxlength="40" value="${esc(st.name)}"></label>
+        <label class="f">Legal form<select id="ss-form">${splitForms().map(f=>`<option value="${f}" ${f===st.form?'selected':''}>${esc(FORMS[f].n)}</option>`).join('')}</select></label></div>
+      <div class="eyebrow">Units to move</div><div class="rows">${c.units.map(u=>`<label class="row check" style="justify-content:space-between"><span><input type="checkbox" data-u="${u.id}" ${st.units.has(u.id)?'checked':''}> ${esc(BIZ[u.t].n)} · ${esc(BIZ[u.t].lv[u.lv].l)} · ${esc(REG[u.reg].n)}</span><span class="muted">book ${rp(u.book)}</span></label>`).join('')}</div>
+      <label class="f">Working capital from ${esc(coName(c))}<input type="number" id="ss-cash" min="0" step="any" value="${st.cash}"></label>
+      <div class="rows">
+        <div class="row"><span class="k">Units at book value</span><span class="v">${rp(bk)}</span></div>
+        <div class="row"><span class="k">State capital of the new enterprise</span><span class="v">${rp(bk+st.cash)}</span></div>
+        <div class="row"><span class="k">Setup fees</span><span class="v">${rp(fee)}</span></div>
+        <div class="row"><span class="k">${esc(coName(c))} account</span><span class="v">${rp(c.cash)}</span></div>
+      </div>
+      <div class="btns"><button class="btn pri" id="ss-go">Split off</button><button class="btn" data-act="close">Cancel</button></div>`;
+    const keep=()=>{ st.name=body.querySelector('#ss-name').value; st.form=body.querySelector('#ss-form').value; st.cash=+body.querySelector('#ss-cash').value||0; };
+    body.querySelector('#ss-form').onchange=()=>{ keep(); draw(el); };
+    body.querySelector('#ss-cash').onchange=()=>{ keep(); draw(el); };
+    body.querySelectorAll('[data-u]').forEach(x=>x.onchange=()=>{ keep(); if(x.checked) st.units.add(x.dataset.u); else st.units.delete(x.dataset.u); draw(el); });
+    body.querySelector('#ss-go').onclick=()=>{ keep(); if(err(stateSplit(c,c.units.filter(u=>st.units.has(u.id)),st))) return; closeModal(); S.tab='biz'; render(); };
+  };
+  openModal(`Split into a new state enterprise · ${coName(c)}`,'<div id="ss-body" style="display:flex;flex-direction:column;gap:12px"></div>',draw);
 }
 function mergeModal(cid){
   const A=acct(cid), others=S.C.filter(x=>x!==A);
